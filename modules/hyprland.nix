@@ -406,7 +406,6 @@ in
         bindm = [
           "SUPER, mouse:272, movewindow"
           "SUPER, mouse:273, resizewindow"
-          "CTRL, mouse:272, resizewindow"
         ];
 
         # Media keys
