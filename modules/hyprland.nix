@@ -353,7 +353,11 @@ in
           "SUPER, space, exec, rofi -show drun"
 
           # Recent workspace (matching skhd alt+tab)
-          "ALT, Tab, workspace, previous"
+          "ALT, Tab, cyclenext,"
+          "ALT, Tab, bringactivetotop,"
+          "ALT_SHIFT, Tab, cyclenext, prev"
+          "ALT_SHIFT, Tab, bringactivetotop,"
+          "SUPER, Tab, workspace, previous"
 
           # Monitor focus switching
           "SUPER, period, focusmonitor, +1" # Focus next monitor (Super + .)
