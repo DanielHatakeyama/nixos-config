@@ -14,6 +14,7 @@
     ./modules/gnome.nix
     ./modules/hyprland.nix
     ./modules/kitty.nix
+    ./modules/lights.nix
     ./modules/neovim.nix
     # ./modules/theme.nix
     ./modules/tmux.nix
@@ -36,6 +37,7 @@
   djh.claude-code.enable = true;
   djh.hm-auto-commit.enable = true;
   djh.hms.enable = true;
+  djh.lights.enable = true;
   djh.desktop-integration.enable = true;
   djh.gaming.enable = true;
   djh.gnome.enable = true;
