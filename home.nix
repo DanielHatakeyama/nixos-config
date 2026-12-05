@@ -46,6 +46,7 @@
   djh.tmux.enable = true;
   djh.tridactyl.enable = true;
   djh.voxtype.enable = true;
+  djh.voxtype.claude.enable = true;
   djh.zen.enable = true;
 
   home.packages = import ./programs/packages.nix { inherit pkgs; };
