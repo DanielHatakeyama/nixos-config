@@ -13,14 +13,20 @@ let
 
   # Fetched by Nix so the model is part of the generation instead of an
   # imperative `voxtype setup model` download into ~/.local/share.
+  modelHashes = {
+    "tiny.en" = "sha256-kh5M+Ghv3Zk9zQgaXaW2w2W/3hFi5ysI11rHUomSCx8=";
+    "base.en" = "sha256-oDd5yG3zMjB19eeWyyzlAp8A7Ihp7uP9+4l6/jbG0AI=";
+    "small.en" = "sha256-xhONbVjsyDIgl+D5h8MvG+i7ChhTKj+I9zTRu/nEHl0=";
+  };
+
   model = pkgs.fetchurl {
-    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin";
-    hash = "sha256-xhONbVjsyDIgl+D5h8MvG+i7ChhTKj+I9zTRu/nEHl0=";
+    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${cfg.model}.bin";
+    hash = modelHashes.${cfg.model};
   };
 
   # The stock nixpkgs build compiles ggml without SIMD, which made even
   # base.en take ~20s per clip on CPU. Vulkan runs on the Intel iGPU and
-  # brings small.en down to a few seconds.
+  # brings small.en down to a few seconds and base.en to about one.
   package = pkgs.voxtype.override { vulkanSupport = true; };
 
   voxtype = "${package}/bin/voxtype";
@@ -30,6 +36,12 @@ in
 {
   options.djh.voxtype = {
     enable = mkEnableOption "voxtype local push-to-talk dictation";
+
+    model = mkOption {
+      type = types.enum (attrNames modelHashes);
+      default = "base.en";
+      description = "Whisper model: smaller is faster, larger is more accurate.";
+    };
 
     # Hyprland modifier names are post-xkb: kb_options swaps Alt and Super
     # (altwin:swap_alt_win), so the laptop's Copilot key, which sends
