@@ -39,6 +39,9 @@ with lib;
         set -g prefix C-a
         unbind C-b
         
+        # Status bar at the top
+        set -g status-position top
+
         # Pane splitting shortcuts
         unbind %
         bind | split-window -h
