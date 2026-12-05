@@ -87,6 +87,9 @@ in
     systemd.user.services.voxtype = {
       Unit = {
         Description = "voxtype push-to-talk dictation daemon";
+        # Without this a config change does not restart the daemon (the unit
+        # itself is unchanged), so edits silently do nothing until relogin.
+        X-Restart-Triggers = [ "${config.xdg.configFile."voxtype/config.toml".source}" ];
         After = [ "graphical-session.target" ];
         PartOf = [ "graphical-session.target" ];
       };
