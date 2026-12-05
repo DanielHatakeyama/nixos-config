@@ -18,6 +18,7 @@
     # ./modules/theme.nix
     ./modules/tmux.nix
     ./modules/tridactyl.nix
+    ./modules/voxtype.nix
     ./modules/zen.nix
   ];
 
@@ -44,6 +45,7 @@
   djh.neovim.enable = true;
   djh.tmux.enable = true;
   djh.tridactyl.enable = true;
+  djh.voxtype.enable = true;
   djh.zen.enable = true;
 
   home.packages = import ./programs/packages.nix { inherit pkgs; };
