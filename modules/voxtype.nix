@@ -52,10 +52,66 @@ let
     fi
   '';
 
-  # Second push-to-talk key: instead of typing the transcription, open a new
-  # terminal window running an interactive Claude Code session whose first
-  # prompt is what was said. The window closes when the session is exited.
+  # Second push-to-talk key: instead of typing the transcription, route it.
+  #
+  # A headless Claude Code session (the "router", started in the repo's
+  # voice/ directory, whose CLAUDE.md describes the routes) handles requests
+  # it is explicitly allowed to: Hyprland actions and the `lights` wrapper.
+  # Its permissions (voice/.claude/settings.json) allow nothing else, so it
+  # cannot write, delete or install anything regardless of what was heard.
+  #
+  # Anything blocked, or anything the router escalates itself, opens a normal
+  # visible Claude Code session instead, so changes are never made silently.
   claudeCfg = cfg.claude;
+
+  # Opens the visible session. Used by the router (it is on PATH for it) and
+  # by voiceAgent below as a deterministic fallback: the model is told to
+  # escalate, but whether it did is checked by code, not trusted.
+  voiceEscalate = pkgs.writeShellScriptBin "voice-escalate" ''
+    request="$*"
+    [ -n "$request" ] || exit 2
+    touch "''${XDG_RUNTIME_DIR:-/tmp}/voice-escalated"
+    cd ${escapeShellArg claudeCfg.escalationDirectory}
+    # setsid -f returns at once; the router must not wait for the window.
+    exec ${pkgs.util-linux}/bin/setsid -f ${config.djh.hyprland.terminal} \
+      ${pkgs.claude-code}/bin/claude \
+      --name "voice: ''${request:0:50}" \
+      --append-system-prompt ${escapeShellArg claudeCfg.escalationPrompt} \
+      "$request"
+  '';
+
+  # Runs the headless router for one request and escalates if it was blocked.
+  voiceAgent = pkgs.writeShellScript "voice-agent" ''
+    export PATH="${voiceEscalate}/bin:${makeBinPath [ pkgs.jq pkgs.libnotify ]}:$PATH"
+    text="$1"
+    marker="''${XDG_RUNTIME_DIR:-/tmp}/voice-escalated"
+    rm -f "$marker"
+
+    echo "request: $text"
+    cd ${escapeShellArg claudeCfg.routerDirectory}
+    status=0
+    out="$(${pkgs.claude-code}/bin/claude -p "$text" \
+      --permission-mode dontAsk \
+      --model ${claudeCfg.routerModel} \
+      --output-format json \
+      --name "voice-router" < /dev/null 2>&1)" || status=$?
+
+    denials="$(printf '%s' "$out" | jq -r '.permission_denials | length' 2>/dev/null || echo 0)"
+    result="$(printf '%s' "$out" | jq -r '.result // empty' 2>/dev/null || true)"
+    echo "result: $result"
+
+    # Blocked actions mean the request needs a visible session. If the router
+    # already escalated (the marker), do not open a second window.
+    if [ "$denials" -gt 0 ] && [ ! -e "$marker" ]; then
+      echo "blocked actions ($denials), escalating"
+      voice-escalate "$text"
+    elif [ "$status" -ne 0 ]; then
+      echo "router failed with status $status: $out"
+      notify-send -u low "Voice request failed" "$text"
+    elif [ ${boolToString claudeCfg.notifyResult} = true ] && [ -n "$result" ]; then
+      notify-send -u low "Voice" "$result"
+    fi
+  '';
 
   # `record start --file=` redirects only that one recording to a file, so the
   # normal typing keybind and this one share a single daemon and model.
@@ -80,12 +136,10 @@ let
         rm -f "$file"
         [ -n "$text" ] || exit 0
 
-        cd ${escapeShellArg claudeCfg.workingDirectory}
-        exec ${config.djh.hyprland.terminal} ${pkgs.claude-code}/bin/claude \
-          --name "voice: ''${text:0:50}" \
-          --permission-mode ${claudeCfg.permissionMode} \
-          --append-system-prompt ${escapeShellArg claudeCfg.systemPrompt} \
-          "$text"
+        # Detached so the key script ends at once; output goes to the journal
+        # (`journalctl --user -t voice-agent`).
+        exec ${pkgs.util-linux}/bin/setsid -f \
+          ${pkgs.systemd}/bin/systemd-cat -t voice-agent ${voiceAgent} "$text"
         ;;
     esac
   '';
@@ -134,34 +188,49 @@ in
         description = "Hyprland key name for the Claude bind.";
       };
 
-      workingDirectory = mkOption {
+      # The router's CLAUDE.md and permissions are plain files in the repo
+      # (not store paths) so that a visible session can add routes to them
+      # and the change is committed like any other.
+      routerDirectory = mkOption {
+        type = types.str;
+        default = "${config.home.homeDirectory}/.config/home-manager/voice";
+        description = "Directory the headless router starts in; holds its CLAUDE.md and .claude/settings.json.";
+      };
+
+      escalationDirectory = mkOption {
         type = types.str;
         default = "${config.home.homeDirectory}/.config/home-manager";
-        description = "Directory the Claude session starts in.";
+        description = "Directory escalated (visible) sessions start in.";
       };
 
-      permissionMode = mkOption {
-        type = types.enum [ "acceptEdits" "auto" "bypassPermissions" "dontAsk" "manual" "plan" ];
-        default = "auto";
+      routerModel = mkOption {
+        type = types.str;
+        default = "haiku";
         description = ''
-          Claude Code permission mode. "auto" lets a classifier approve routine
-          actions and block risky ones, so a spoken request is not interrupted
-          by prompts for every edit but still has a safety check.
+          Model for the router. A small fast model is enough because the
+          router only classifies and runs allowlisted commands; what it may
+          do is bounded by permissions, not by the model's judgement.
         '';
       };
 
-      systemPrompt = mkOption {
+      notifyResult = mkOption {
+        type = types.bool;
+        default = false;
+        description = "Show the router's one-line reply as a desktop notification. Failures always notify.";
+      };
+
+      escalationPrompt = mkOption {
         type = types.str;
         default = ''
-          This request was dictated by voice and transcribed by speech-to-text, so expect small transcription errors and act on the most plausible reading. Make the change directly rather than asking for confirmation unless the request is genuinely ambiguous, and end with a one-sentence summary of what you did.
+          This request was dictated by voice and transcribed by speech-to-text, so expect small transcription errors and act on the most plausible reading. It was escalated from the headless voice router because it needs a visible session: the user is watching and will approve actions. If the user asks you to remember a route or rule for voice requests, add it to ~/.config/home-manager/voice/CLAUDE.md, and widen ~/.config/home-manager/voice/.claude/settings.json only for exactly the commands the new route needs.
         '';
-        description = "Text appended to the Claude Code system prompt for voice sessions.";
+        description = "Text appended to the system prompt of escalated sessions.";
       };
     };
   };
 
   config = mkIf cfg.enable {
-    home.packages = [ package ];
+    home.packages = [ package ] ++ optional claudeCfg.enable voiceEscalate;
 
     xdg.configFile."voxtype/config.toml".source = settingsFormat.generate "voxtype-config.toml" {
       state_file = "auto";

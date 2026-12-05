@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(hyprctl:*)",
+      "Bash(lights:*)",
+      "Bash(voice-escalate:*)"
+    ],
+    "deny": [
+      "Bash(hyprctl *exec*)",
+      "Bash(hyprctl *keyword*)",
+      "Bash(hyprctl *--batch*)",
+      "Bash(hyprctl *kill*)",
+      "Bash(hyprctl *plugin*)",
+      "Edit",
+      "Write",
+      "NotebookEdit"
+    ]
+  }
+}
