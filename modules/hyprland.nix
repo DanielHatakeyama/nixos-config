@@ -63,6 +63,7 @@ in
       waybar # Status bar
       dunst # Notification daemon
       pulsemixer # TUI volume control with vim keybinds
+      btop # TUI system monitor (opened from the waybar cpu/memory modules)
       blueman # Bluetooth manager GUI
       brightnessctl # Brightness control
       playerctl # Media control
@@ -492,7 +493,7 @@ in
           height = 46;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = [ "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = [ "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -508,6 +509,20 @@ in
           clock = {
             format = "{:%Y-%m-%d %H:%M}";
             tooltip-format = "{:%Y-%m-%d | %H:%M:%S}";
+          };
+
+          cpu = {
+            format = "🖥 {usage}%";
+            interval = 2;
+            tooltip-format = "CPU: {usage}%\nLoad: {load}";
+            on-click = "${config.djh.hyprland.terminal} btop";
+          };
+
+          memory = {
+            format = "🧠 {percentage}%";
+            interval = 5;
+            tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
+            on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           pulseaudio = {
@@ -609,7 +624,7 @@ in
           border-radius: 8px;
         }
 
-        #pulseaudio, #network, #battery {
+        #cpu, #memory, #pulseaudio, #network, #battery {
           background: rgba(30, 30, 46, 0.4);
           padding: 8px 12px;
           margin: 4px 4px;
