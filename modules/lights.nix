@@ -36,14 +36,20 @@ let
       # Request goes over stdin, not argv, so quotes in dictated text can't
       # break the remote command line.
       status=0
-      reply="$(printf '%s' "$prompt" | ssh \
+      # shellcheck disable=SC2016  # $HOME/$PATH must expand on the Pi, not here
+      reply="$(printf '%s' "$prompt" | timeout ${toString cfg.timeout} ssh \
         -o ConnectTimeout=${toString cfg.connectTimeout} \
         -o BatchMode=yes \
+        -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
         ${cfg.user}@${cfg.host} \
         'PATH=$HOME/.local/bin:$PATH ${cfg.askScript}')" || status=$?
 
       if [ "$status" -ne 0 ]; then
-        reply="lights: request failed (exit $status)"
+        case "$status" in
+          124) reply="lights: timed out after ${toString cfg.timeout}s waiting for ${cfg.host}" ;;
+          255) reply="lights: could not reach ${cfg.host} (SSH failed)" ;;
+          *)   reply="lights: request failed (exit $status)" ;;
+        esac
         echo "$reply" >&2
         [ "$notify" = 1 ] && notify-send -u critical "Lights" "$reply"
         exit "$status"
@@ -64,6 +70,11 @@ in
       default = "/home/alarm/code/home-assistant-project/ask.sh";
     };
     connectTimeout = mkOption { type = types.int; default = 10; };
+    timeout = mkOption {
+      type = types.int;
+      default = 60;
+      description = "Overall seconds to wait for a reply before giving up.";
+    };
   };
 
   config = mkIf cfg.enable {
