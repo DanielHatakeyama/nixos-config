@@ -18,7 +18,12 @@ let
     hash = "sha256-xhONbVjsyDIgl+D5h8MvG+i7ChhTKj+I9zTRu/nEHl0=";
   };
 
-  voxtype = "${pkgs.voxtype}/bin/voxtype";
+  # The stock nixpkgs build compiles ggml without SIMD, which made even
+  # base.en take ~20s per clip on CPU. Vulkan runs on the Intel iGPU and
+  # brings small.en down to a few seconds.
+  package = pkgs.voxtype.override { vulkanSupport = true; };
+
+  voxtype = "${package}/bin/voxtype";
 
   settingsFormat = pkgs.formats.toml { };
 in
@@ -43,7 +48,7 @@ in
   };
 
   config = mkIf cfg.enable {
-    home.packages = [ pkgs.voxtype ];
+    home.packages = [ package ];
 
     xdg.configFile."voxtype/config.toml".source = settingsFormat.generate "voxtype-config.toml" {
       state_file = "auto";
