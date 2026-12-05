@@ -84,21 +84,24 @@ let
   voiceAgent = pkgs.writeShellScript "voice-agent" ''
     export PATH="${voiceEscalate}/bin:${makeBinPath [ pkgs.jq pkgs.libnotify ]}:$PATH"
     text="$1"
-    marker="''${XDG_RUNTIME_DIR:-/tmp}/voice-escalated"
+    runtime="''${XDG_RUNTIME_DIR:-/tmp}"
+    marker="$runtime/voice-escalated"
     rm -f "$marker"
 
     echo "request: $text"
 
     # Lights are forwarded verbatim and without any model in the loop: no
     # decisions are made and nothing runs on this computer except the
-    # `lights` wrapper, which sends the words to the Pi. Matching on the
-    # words (including the "lice"/"lites" mishearings) is deliberately
-    # crude; anything it misses goes to the router, whose instructions say
-    # the same thing.
-    if printf '%s' "$text" | ${pkgs.gnugrep}/bin/grep -qiE '\b(lights?|lites?|lighting|lamps?|lice)\b'; then
+    # `lights` wrapper, which sends the words to the Pi. Matching on words is
+    # deliberately crude (see claude.lightsPattern): a lights request that
+    # does not match here reaches the router, which cannot do it and would
+    # open a visible session for nothing.
+    if printf '%s' "$text" | ${pkgs.gnugrep}/bin/grep -qiE ${escapeShellArg claudeCfg.lightsPattern}; then
       echo "lights: forwarding verbatim"
       status=0
-      reply="$(lights "$text" 2>&1)" || status=$?
+      # One lights request at a time: the Pi timed out after 60s when several
+      # were sent in quick succession. flock queues them in order.
+      reply="$(${pkgs.util-linux}/bin/flock -w 300 "$runtime/voice-lights.lock" lights "$text" 2>&1)" || status=$?
       echo "reply: $reply"
       if [ "$status" -ne 0 ]; then
         notify-send -u low "Lights request failed" "$reply"
@@ -133,17 +136,70 @@ let
     fi
   '';
 
-  # `record start --file=` redirects only that one recording to a file, so the
-  # normal typing keybind and this one share a single daemon and model.
-  voiceClaude = pkgs.writeShellScript "voxtype-claude" ''
-    file="''${XDG_RUNTIME_DIR:-/tmp}/voxtype-claude.txt"
+  # Push-to-talk wrapper shared by both keys: `ptt <type|route> <start|stop>`.
+  #
+  # The voxtype daemon ignores a new recording while it is still transcribing
+  # the previous one, so a press made too soon used to do nothing. `start`
+  # therefore waits (up to 10s) for the daemon to go idle and then records;
+  # a press that cannot start in time is dropped. A release that arrives
+  # while `start` is still waiting cancels it, so the recording never begins
+  # after the key is already up.
+  #
+  # `route` redirects only that one recording to a unique file with
+  # `record start --file=`, then hands the text to the router. The file name
+  # is unique per press so an overlapping request cannot clobber it.
+  ptt = pkgs.writeShellScript "voxtype-ptt" ''
+    mode="$1"
+    action="$2"
+    runtime="''${XDG_RUNTIME_DIR:-/tmp}"
+    pending="$runtime/voxtype-$mode.pending"
+    cancel="$runtime/voxtype-$mode.cancel"
+    current="$runtime/voxtype-$mode.current"
 
-    case "$1" in
+    case "$action" in
       start)
-        rm -f "$file"
-        exec ${voxtype} record start --file="$file"
+        rm -f "$cancel"
+        touch "$pending"
+
+        # A recording still open means its release was missed; end it.
+        if [ "$(${voxtype} status)" = recording ]; then
+          ${voxtype} record cancel
+          sleep 0.3
+        fi
+
+        for _ in $(seq 100); do
+          [ -e "$cancel" ] && break
+          [ "$(${voxtype} status)" = idle ] && break
+          sleep 0.1
+        done
+
+        if [ -e "$cancel" ] || [ "$(${voxtype} status)" != idle ]; then
+          rm -f "$pending" "$cancel"
+          exit 0
+        fi
+        rm -f "$pending"
+
+        if [ "$mode" = route ]; then
+          file="$runtime/voxtype-route.$(date +%s%N).txt"
+          printf '%s' "$file" > "$current"
+          exec ${voxtype} record start --file="$file"
+        fi
+        exec ${voxtype} record start
         ;;
+
       stop)
+        # Released before recording began: cancel the pending start.
+        if [ -e "$pending" ]; then
+          touch "$cancel"
+          exit 0
+        fi
+
+        if [ "$mode" = type ]; then
+          exec ${voxtype} record stop
+        fi
+
+        file="$(cat "$current" 2>/dev/null || true)"
+        [ -n "$file" ] || exit 0
         ${voxtype} record stop
         # The daemon writes the file once transcription finishes; an empty
         # recording never writes it, so give up after 20s.
@@ -223,6 +279,17 @@ in
         description = "Directory escalated (visible) sessions start in.";
       };
 
+      # Whisper often mishears "lights" ("site", "lice"), and a request may
+      # name only the room or the fixture ("make the living room cozy"), so
+      # the pattern covers rooms, fixtures and common verbs as well. A false
+      # match is cheap (the lights system replies that it is not a lights
+      # request); a miss opens a visible session for nothing.
+      lightsPattern = mkOption {
+        type = types.str;
+        default = "\\b(lights?|lites?|lighting|lice|sites?|lamps?|bulbs?|bedside|living room|bedroom|kitchen|bathroom|office|hallway|dim|brighter|warmer|cozy|party|ceiling fans?)\\b";
+        description = "Case-insensitive extended regex; a transcript that matches is sent verbatim to the lights command.";
+      };
+
       routerModel = mkOption {
         type = types.str;
         default = "haiku";
@@ -295,12 +362,12 @@ in
     };
 
     wayland.windowManager.hyprland.settings = {
-      bind = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${voxtype} record start" ]
+      bind = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type start" ]
         ++ optional claudeCfg.enable
-        "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${voiceClaude} start";
-      bindr = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${voxtype} record stop" ];
+        "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route start";
+      bindr = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type stop" ];
       bindri = optional claudeCfg.enable
-        "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${voiceClaude} stop";
+        "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route stop";
     };
   };
 }
