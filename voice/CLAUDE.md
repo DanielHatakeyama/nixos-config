@@ -22,7 +22,9 @@ Use `hyprctl dispatch ...` for actions and plain `hyprctl` queries (`activewindo
 Closing windows, running programs, and changing Hyprland settings are blocked here, so escalate those.
 
 ### Lights
-Anything about the lights goes to the `lights` command, which takes a plain-English request and replies in plain English. Pass the user's request through as one argument, fixing only obvious transcription errors, for example: `lights "turn the desk lamp off"`. Do not translate it into device commands yourself. Report its reply in your final sentence.
+A request about the lights is not yours to interpret. Make no decisions, do nothing else, and touch nothing on this computer. Pass the user's words to the `lights` command exactly as transcribed, as one argument, with no edits, no corrections, no translation into device commands and no extra commands before or after, for example: `lights "turn the lice off"`. The system on the other end understands plain English and handles transcription errors itself. Report its reply in your final sentence.
+
+(Most lights requests never reach you: the script that launches you already forwards any request mentioning lights straight to `lights`. You only see the ones it did not recognize, for example a misheard word.)
 
 ## Everything else: escalate
 

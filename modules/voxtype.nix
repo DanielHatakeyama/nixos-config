@@ -88,6 +88,26 @@ let
     rm -f "$marker"
 
     echo "request: $text"
+
+    # Lights are forwarded verbatim and without any model in the loop: no
+    # decisions are made and nothing runs on this computer except the
+    # `lights` wrapper, which sends the words to the Pi. Matching on the
+    # words (including the "lice"/"lites" mishearings) is deliberately
+    # crude; anything it misses goes to the router, whose instructions say
+    # the same thing.
+    if printf '%s' "$text" | ${pkgs.gnugrep}/bin/grep -qiE '\b(lights?|lites?|lighting|lamps?|lice)\b'; then
+      echo "lights: forwarding verbatim"
+      status=0
+      reply="$(lights "$text" 2>&1)" || status=$?
+      echo "reply: $reply"
+      if [ "$status" -ne 0 ]; then
+        notify-send -u low "Lights request failed" "$reply"
+      elif [ ${boolToString claudeCfg.notifyResult} = true ]; then
+        notify-send -u low "Lights" "$reply"
+      fi
+      exit 0
+    fi
+
     cd ${escapeShellArg claudeCfg.routerDirectory}
     status=0
     out="$(${pkgs.claude-code}/bin/claude -p "$text" \
