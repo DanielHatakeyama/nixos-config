@@ -512,7 +512,7 @@ in
           height = 32;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = [ "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ [ "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -663,7 +663,7 @@ in
           font-weight: bold;
         }
 
-        #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
+        #custom-wallpaper, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
           padding: 0 10px;
         }
 
@@ -673,6 +673,10 @@ in
 
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
           color: #ffb347;
+        }
+
+        #custom-wallpaper.on {
+          color: #ffe14d;
         }
 
         #battery.charging {

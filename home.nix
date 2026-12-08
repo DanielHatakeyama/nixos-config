@@ -5,6 +5,7 @@
     ./programs/git.nix
     ./programs/vscode.nix
     ./programs/zsh.nix
+    ./modules/animated-wallpaper.nix
     ./modules/audio-simple.nix
     ./modules/claude-code.nix
     ./modules/hm-auto-commit.nix
@@ -33,6 +34,7 @@
   nixpkgs.config.allowUnfree = true;
 
   # Module enables
+  djh.animated-wallpaper.enable = true;
   djh.audio.enable = true;
   djh.claude-code.enable = true;
   djh.hm-auto-commit.enable = true;
