@@ -50,6 +50,19 @@ in
   };
 
   config = mkIf config.djh.hyprland.enable {
+    # TUI system monitor (opened from the waybar cpu/memory modules). The
+    # config is a read-only store symlink, so in-app option changes don't persist.
+    programs.btop = {
+      enable = true;
+      settings = {
+        color_theme = "tokyo-night";
+        vim_keys = true;
+        save_config_on_exit = false;
+      };
+    };
+    # Replace the btop.conf that btop wrote itself.
+    xdg.configFile."btop/btop.conf".force = true;
+
     # Install Hyprland and related packages
     home.packages = with pkgs; [
       hyprpaper # Wallpaper daemon
@@ -63,7 +76,6 @@ in
       waybar # Status bar
       dunst # Notification daemon
       pulsemixer # TUI volume control with vim keybinds
-      btop # TUI system monitor (opened from the waybar cpu/memory modules)
       blueman # Bluetooth manager GUI
       brightnessctl # Brightness control
       playerctl # Media control
