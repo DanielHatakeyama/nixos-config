@@ -540,6 +540,7 @@ in
           };
 
           battery = {
+            states.critical = 15;
             format = "{icon} {capacity}%";
             format-icons = [ "🔋" "🔋" "🔋" "🔋" "🔋" ];
             format-charging = "🔌 {capacity}%";
@@ -566,78 +567,98 @@ in
         * {
           font-family: "JetBrains Mono", "Symbols Nerd Font", monospace;
           font-size: 13px;
-          font-weight: 500;
+          font-weight: 600;
           min-height: 0;
         }
-        
+
         window#waybar {
-          background: rgba(17, 17, 27, 0.8);
-          color: #cdd6f4;
-          border: 2px solid rgba(137, 180, 250, 0.3);
+          background: rgba(10, 10, 18, 0.88);
+          color: #e8ecff;
+          border: 2px solid rgba(0, 212, 255, 0.55);
           border-radius: 12px;
-          margin: 8px 8px 0px 8px;
-          padding: 0px;
         }
-        
-        #workspaces {
-          background: rgba(30, 30, 46, 0.4);
-          margin: 4px 8px;
+
+        #workspaces, #window, #clock, #cpu, #memory, #bluetooth,
+        #pulseaudio, #network, #battery, #tray {
+          background: rgba(24, 24, 38, 0.85);
           border-radius: 8px;
-          padding: 2px;
+          margin: 4px;
+          padding: 4px 12px;
+          border-bottom: 2px solid #00d4ff;
         }
-        
+
+        #workspaces {
+          padding: 0 2px;
+          margin-left: 8px;
+          border-bottom-color: #ff2e4d;
+        }
+
         #workspaces button {
-          padding: 6px 12px;
-          background: transparent;
-          color: #6c7086;
-          border-radius: 6px;
+          padding: 2px 10px;
           margin: 2px;
-          transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+          border-radius: 6px;
+          background: transparent;
+          color: #7a7f9a;
+          transition: all 0.2s ease;
         }
-        
-        #workspaces button.active {
-          color: #11111b;
-          background: linear-gradient(45deg, #89b4fa, #cba6f7);
-          box-shadow: 0 2px 8px rgba(137, 180, 250, 0.3);
-        }
-        
+
         #workspaces button:hover {
-          background: rgba(137, 180, 250, 0.15);
-          color: #89b4fa;
+          background: rgba(0, 212, 255, 0.18);
+          color: #00d4ff;
+        }
+
+        #workspaces button.active {
+          color: #ffffff;
+          background: linear-gradient(45deg, #ff2e4d, #00d4ff);
+          box-shadow: 0 0 8px rgba(0, 212, 255, 0.6);
+        }
+
+        #workspaces button.urgent {
+          color: #ffffff;
+          background: #ff2e4d;
         }
 
         #window {
-          background: rgba(30, 30, 46, 0.4);
-          color: #f38ba8;
-          font-weight: 600;
-          margin: 4px 8px;
-          padding: 8px 16px;
-          border-radius: 8px;
+          color: #ff5c74;
+          border-bottom-color: #ff2e4d;
+        }
+
+        window#waybar.empty #window {
+          background: transparent;
+          border-bottom-color: transparent;
         }
 
         #clock {
-          background: rgba(30, 30, 46, 0.4);
-          color: #94e2d5;
-          font-weight: 600;
-          margin: 4px 8px;
-          padding: 8px 16px;
-          border-radius: 8px;
+          color: #00d4ff;
+          border: 2px solid #ff2e4d;
+          box-shadow: 0 0 8px rgba(255, 46, 77, 0.5);
         }
 
-        #cpu, #memory, #pulseaudio, #network, #battery {
-          background: rgba(30, 30, 46, 0.4);
-          padding: 8px 12px;
-          margin: 4px 4px;
-          border-radius: 8px;
-          color: #a6e3a1;
-          font-weight: 500;
+        #cpu, #bluetooth, #network {
+          color: #00d4ff;
+        }
+
+        #memory, #pulseaudio, #battery {
+          color: #ff5c74;
+          border-bottom-color: #ff2e4d;
+        }
+
+        #pulseaudio.muted, #network.disconnected {
+          color: #7a7f9a;
+        }
+
+        #battery.charging {
+          color: #00d4ff;
+          border-bottom-color: #00d4ff;
+        }
+
+        #battery.critical:not(.charging) {
+          color: #ffffff;
+          background: #ff2e4d;
         }
 
         #tray {
-          background: rgba(30, 30, 46, 0.4);
-          padding: 8px 12px;
-          margin: 4px 8px;
-          border-radius: 8px;
+          margin-right: 8px;
         }
 
         #tray > .passive {
@@ -646,7 +667,7 @@ in
 
         #tray > .needs-attention {
           -gtk-icon-effect: highlight;
-          background-color: rgba(251, 73, 52, 0.3);
+          background-color: rgba(255, 46, 77, 0.35);
         }
       '';
     };
