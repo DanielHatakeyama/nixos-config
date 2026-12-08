@@ -503,7 +503,7 @@ in
         mainBar = {
           layer = "top";
           position = "top";
-          height = 46;
+          height = 32;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
           modules-right = [ "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
@@ -520,19 +520,19 @@ in
           };
 
           clock = {
-            format = "{:%Y-%m-%d %H:%M}";
+            format = "{:%a %b %d  %H:%M}";
             tooltip-format = "{:%Y-%m-%d | %H:%M:%S}";
           };
 
           cpu = {
-            format = "🖥 {usage}%";
+            format = "<span color='#00c8ff'></span> {usage}%";
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           memory = {
-            format = "🧠 {percentage}%";
+            format = "<span color='#ff3b4e'></span> {percentage}%";
             interval = 5;
             tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
             on-click = "${config.djh.hyprland.terminal} btop";
@@ -540,29 +540,29 @@ in
 
           pulseaudio = {
             format = "{icon} {volume}%";
-            format-muted = "🔇";
-            format-icons = [ "🔈" "🔉" "🔊" ];
+            format-muted = " muted";
+            format-icons = [ "<span color='#00c8ff'></span>" "<span color='#00c8ff'></span>" "<span color='#00c8ff'></span>" ];
             on-click = "${config.djh.hyprland.terminal} pulsemixer";
           };
 
           network = {
-            format-wifi = "📶 {essid}";
-            format-ethernet = "🌐 {ifname}";
-            format-disconnected = "❌";
+            format-wifi = "<span color='#ff3b4e'></span> {essid}";
+            format-ethernet = "<span color='#ff3b4e'></span> {ifname}";
+            format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
           };
 
           battery = {
             states.critical = 15;
             format = "{icon} {capacity}%";
-            format-icons = [ "🔋" "🔋" "🔋" "🔋" "🔋" ];
-            format-charging = "🔌 {capacity}%";
+            format-icons = [ "" "" "" "" "" ];
+            format-charging = " {capacity}%";
           };
 
           bluetooth = {
-            format = "🔵 {status}";
-            format-connected = "🔵 {device_alias}";
-            format-connected-battery = "🔵 {device_alias} {device_battery_percentage}%";
+            format = "<span color='#00c8ff'></span>";
+            format-connected = "<span color='#00c8ff'></span> {device_alias}";
+            format-connected-battery = "<span color='#00c8ff'></span> {device_alias} {device_battery_percentage}%";
             tooltip-format = "{controller_alias}\t{controller_address}\n\n{num_connections} connected";
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
@@ -580,107 +580,67 @@ in
         * {
           font-family: "JetBrains Mono", "Symbols Nerd Font", monospace;
           font-size: 13px;
-          font-weight: 600;
           min-height: 0;
+          border: none;
+          border-radius: 0;
         }
 
         window#waybar {
-          background: rgba(10, 10, 18, 0.88);
-          color: #e8ecff;
-          border: 2px solid rgba(0, 212, 255, 0.55);
-          border-radius: 12px;
-        }
-
-        #workspaces, #window, #clock, #cpu, #memory, #bluetooth,
-        #pulseaudio, #network, #battery, #tray {
-          background: rgba(24, 24, 38, 0.85);
-          border-radius: 8px;
-          margin: 4px;
-          padding: 4px 12px;
-          border-bottom: 2px solid #00d4ff;
+          background: rgba(12, 12, 16, 0.92);
+          color: #d8dbe6;
         }
 
         #workspaces {
-          padding: 0 2px;
           margin-left: 8px;
-          border-bottom-color: #ff2e4d;
         }
 
         #workspaces button {
-          padding: 2px 10px;
-          margin: 2px;
-          border-radius: 6px;
+          padding: 0 10px;
+          color: #666a7a;
           background: transparent;
-          color: #7a7f9a;
-          transition: all 0.2s ease;
+          border-bottom: 2px solid transparent;
         }
 
         #workspaces button:hover {
-          background: rgba(0, 212, 255, 0.18);
-          color: #00d4ff;
+          color: #00c8ff;
+          background: transparent;
+          box-shadow: none;
+          text-shadow: none;
         }
 
         #workspaces button.active {
           color: #ffffff;
-          background: linear-gradient(45deg, #ff2e4d, #00d4ff);
-          box-shadow: 0 0 8px rgba(0, 212, 255, 0.6);
+          border-bottom-color: #00c8ff;
         }
 
         #workspaces button.urgent {
-          color: #ffffff;
-          background: #ff2e4d;
+          color: #ff3b4e;
+          border-bottom-color: #ff3b4e;
         }
 
         #window {
-          color: #ff5c74;
-          border-bottom-color: #ff2e4d;
-        }
-
-        window#waybar.empty #window {
-          background: transparent;
-          border-bottom-color: transparent;
+          margin-left: 16px;
+          color: #8b8fa0;
         }
 
         #clock {
-          color: #00d4ff;
-          border: 2px solid #ff2e4d;
-          box-shadow: 0 0 8px rgba(255, 46, 77, 0.5);
+          font-weight: bold;
         }
 
-        #cpu, #bluetooth, #network {
-          color: #00d4ff;
-        }
-
-        #memory, #pulseaudio, #battery {
-          color: #ff5c74;
-          border-bottom-color: #ff2e4d;
-        }
-
-        #pulseaudio.muted, #network.disconnected {
-          color: #7a7f9a;
-        }
-
-        #battery.charging {
-          color: #00d4ff;
-          border-bottom-color: #00d4ff;
-        }
-
-        #battery.critical:not(.charging) {
-          color: #ffffff;
-          background: #ff2e4d;
+        #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
+          padding: 0 10px;
         }
 
         #tray {
           margin-right: 8px;
         }
 
-        #tray > .passive {
-          -gtk-icon-effect: dim;
+        #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
+          color: #ff3b4e;
         }
 
-        #tray > .needs-attention {
-          -gtk-icon-effect: highlight;
-          background-color: rgba(255, 46, 77, 0.35);
+        #battery.charging {
+          color: #00c8ff;
         }
       '';
     };
