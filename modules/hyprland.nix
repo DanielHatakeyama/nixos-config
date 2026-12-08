@@ -531,14 +531,14 @@ in
           };
 
           cpu = {
-            format = "<span color='#ffe14d'></span> {usage}%";
+            format = "<span color='#ffb482'></span> {usage}%";
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           memory = {
-            format = "<span color='#ffe14d'></span> {percentage}%";
+            format = "<span color='#ffb482'></span> {percentage}%";
             interval = 5;
             tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
             on-click = "${config.djh.hyprland.terminal} btop";
@@ -547,13 +547,13 @@ in
           pulseaudio = {
             format = "{icon} {volume}%";
             format-muted = " muted";
-            format-icons = [ "<span color='#ffe14d'></span>" "<span color='#ffe14d'></span>" "<span color='#ffe14d'></span>" ];
+            format-icons = [ "<span color='#ffb482'></span>" "<span color='#ffb482'></span>" "<span color='#ffb482'></span>" ];
             on-click = "${config.djh.hyprland.terminal} pulsemixer";
           };
 
           network = {
-            format-wifi = "<span color='#ffe14d'></span> {essid}";
-            format-ethernet = "<span color='#ffe14d'></span> {ifname}";
+            format-wifi = "<span color='#ffb482'></span> {essid}";
+            format-ethernet = "<span color='#ffb482'></span> {ifname}";
             format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
           };
@@ -566,9 +566,9 @@ in
           };
 
           bluetooth = {
-            format = "<span color='#ffe14d'></span>";
-            format-connected = "<span color='#ffe14d'></span> {device_alias}";
-            format-connected-battery = "<span color='#ffe14d'></span> {device_alias} {device_battery_percentage}%";
+            format = "<span color='#ffb482'></span>";
+            format-connected = "<span color='#ffb482'></span> {device_alias}";
+            format-connected-battery = "<span color='#ffb482'></span> {device_alias} {device_battery_percentage}%";
             tooltip-format = "{controller_alias}\t{controller_address}\n\n{num_connections} connected";
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
@@ -591,8 +591,9 @@ in
           border-radius: 0;
         }
 
-        /* Super Saiyan God Goku curtain: crimson, magenta, fiery gold aura, a bit of blue. A
-           static dimming layer sits over two sets of 60 degree stripes. Each
+        /* Colours sampled from wallpapers/landscape.png: night navy, dusk plum,
+           coral and sunset orange, with the teal of the painted streak. A
+           static tint sits over two sets of 60 degree stripes. Each
            set moves by exactly one horizontal period (period * 2 = 480px
            and 320px), so the loop has no visible seam. */
         @keyframes curtain {
@@ -604,23 +605,23 @@ in
           background-color: transparent;
           background-image:
             linear-gradient(180deg,
-              rgba(14, 0, 8, 0.48), rgba(14, 0, 8, 0.42) 55%,
-              rgba(14, 0, 8, 0.52)),
+              rgba(20, 22, 46, 0.45), rgba(20, 22, 46, 0.38) 55%,
+              rgba(20, 22, 46, 0.48)),
             repeating-linear-gradient(150deg,
-              rgba(150, 0, 35, 0.82) 0px, rgba(230, 20, 55, 0.85) 60px,
-              rgba(255, 45, 120, 0.85) 100px, rgba(255, 80, 40, 0.85) 135px,
-              rgba(220, 15, 50, 0.84) 165px, rgba(40, 40, 190, 0.82) 192px,
-              rgba(0, 170, 255, 0.82) 208px,
-              rgba(150, 0, 35, 0.82) 240px),
+              rgba(29, 33, 64, 0.55) 0px, rgba(52, 62, 112, 0.55) 60px,
+              rgba(102, 50, 98, 0.55) 100px, rgba(180, 70, 100, 0.55) 135px,
+              rgba(106, 44, 86, 0.55) 165px, rgba(44, 52, 100, 0.55) 192px,
+              rgba(38, 62, 104, 0.55) 208px,
+              rgba(29, 33, 64, 0.55) 240px),
             repeating-linear-gradient(150deg,
-              rgba(255, 190, 60, 0) 0px, rgba(255, 190, 60, 0) 42px,
-              rgba(255, 200, 70, 0.75) 45px, rgba(255, 130, 50, 0.45) 68px,
-              rgba(255, 130, 50, 0) 71px, rgba(255, 130, 50, 0) 83px,
-              rgba(60, 210, 255, 0.70) 86px, rgba(60, 210, 255, 0.55) 97px,
-              rgba(60, 210, 255, 0) 100px, rgba(255, 190, 60, 0) 160px);
+              rgba(240, 138, 75, 0) 0px, rgba(240, 138, 75, 0) 42px,
+              rgba(240, 138, 75, 0.50) 45px, rgba(232, 104, 90, 0.30) 68px,
+              rgba(232, 104, 90, 0) 71px, rgba(232, 104, 90, 0) 83px,
+              rgba(63, 182, 216, 0.32) 86px, rgba(63, 182, 216, 0.22) 97px,
+              rgba(63, 182, 216, 0) 100px, rgba(240, 138, 75, 0) 160px);
           background-size: 100% 100%, 3000px 100%, 3000px 100%;
           background-repeat: no-repeat;
-          border-bottom: 2px solid rgba(255, 70, 110, 0.5);
+          border-bottom: 2px solid rgba(240, 138, 75, 0.45);
           animation: curtain 12s linear infinite;
           color: #ffffff;
           text-shadow: 0 1px 2px #000000, 0 0 4px #000000;
@@ -632,13 +633,13 @@ in
 
         #workspaces button {
           padding: 0 10px;
-          color: #b4b8c8;
+          color: #b9b3cc;
           background: transparent;
           border-bottom: 2px solid transparent;
         }
 
         #workspaces button:hover {
-          color: #ffe14d;
+          color: #ffb482;
           background: transparent;
           box-shadow: none;
           text-shadow: none;
@@ -646,17 +647,17 @@ in
 
         #workspaces button.active {
           color: #ffffff;
-          border-bottom-color: #ffe14d;
+          border-bottom-color: #ffb482;
         }
 
         #workspaces button.urgent {
-          color: #ffb347;
-          border-bottom-color: #ffb347;
+          color: #ff6f61;
+          border-bottom-color: #ff6f61;
         }
 
         #window {
           margin-left: 16px;
-          color: #e0e3ee;
+          color: #f2dfe0;
         }
 
         #clock {
@@ -672,15 +673,15 @@ in
         }
 
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
-          color: #ffb347;
+          color: #ff6f61;
         }
 
         #custom-wallpaper.on {
-          color: #ffe14d;
+          color: #ffb482;
         }
 
         #battery.charging {
-          color: #ffe14d;
+          color: #ffb482;
         }
       '';
     };
