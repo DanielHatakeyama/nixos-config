@@ -190,8 +190,8 @@ in
 
           blur = {
             enabled = true;
-            size = 3;
-            passes = 1;
+            size = 6;
+            passes = 2;
             new_optimizations = true;
           };
         };
@@ -234,6 +234,12 @@ in
           smart_split = false;
           smart_resizing = false;
         };
+
+        # Blur the wallpaper behind the translucent waybar
+        layerrule = [
+          "blur on, match:namespace waybar"
+          "ignore_alpha 0.2, match:namespace waybar"
+        ];
 
         # Window rules for application-specific behavior
         windowrule = [
@@ -585,9 +591,29 @@ in
           border-radius: 0;
         }
 
+        /* Curtain: two layers of folds drifting in opposite directions. Each
+           moves by exactly its tile width, so the loop has no visible seam. */
+        @keyframes curtain {
+          from { background-position: 0px 0px, 0px 0px; }
+          to { background-position: 480px 0px, -320px 0px; }
+        }
+
         window#waybar {
-          background: rgba(12, 12, 16, 0.92);
-          color: #d8dbe6;
+          background-color: rgba(10, 10, 18, 0.35);
+          background-image:
+            linear-gradient(90deg,
+              rgba(255, 59, 78, 0.05), rgba(255, 59, 78, 0.45) 22%,
+              rgba(255, 59, 78, 0.05) 45%, rgba(0, 200, 255, 0.45) 72%,
+              rgba(255, 59, 78, 0.05)),
+            linear-gradient(90deg,
+              rgba(0, 200, 255, 0), rgba(0, 200, 255, 0.28) 30%,
+              rgba(0, 0, 0, 0.25) 55%, rgba(255, 59, 78, 0.28) 78%,
+              rgba(0, 200, 255, 0));
+          background-size: 480px 100%, 320px 100%;
+          background-repeat: repeat;
+          animation: curtain 14s linear infinite;
+          color: #ffffff;
+          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
         }
 
         #workspaces {
@@ -596,7 +622,7 @@ in
 
         #workspaces button {
           padding: 0 10px;
-          color: #666a7a;
+          color: #b4b8c8;
           background: transparent;
           border-bottom: 2px solid transparent;
         }
@@ -620,7 +646,7 @@ in
 
         #window {
           margin-left: 16px;
-          color: #8b8fa0;
+          color: #e0e3ee;
         }
 
         #clock {
