@@ -592,7 +592,7 @@ in
         }
 
         /* Super Saiyan God Goku curtain: crimson, magenta, fiery gold aura, a bit of blue. A
-           static vertical fade sits over two sets of 60 degree stripes. Each
+           static dimming layer sits over two sets of 60 degree stripes. Each
            set moves by exactly one horizontal period (period * 2 = 480px
            and 320px), so the loop has no visible seam. */
         @keyframes curtain {
@@ -604,8 +604,8 @@ in
           background-color: transparent;
           background-image:
             linear-gradient(180deg,
-              rgba(35, 0, 14, 0.65), rgba(35, 0, 14, 0.20) 55%,
-              rgba(35, 0, 14, 0)),
+              rgba(14, 0, 8, 0.48), rgba(14, 0, 8, 0.42) 55%,
+              rgba(14, 0, 8, 0.52)),
             repeating-linear-gradient(150deg,
               rgba(150, 0, 35, 0.82) 0px, rgba(230, 20, 55, 0.85) 60px,
               rgba(255, 45, 120, 0.85) 100px, rgba(255, 80, 40, 0.85) 135px,
@@ -620,7 +620,7 @@ in
               rgba(60, 210, 255, 0) 100px, rgba(255, 190, 60, 0) 160px);
           background-size: 100% 100%, 3000px 100%, 3000px 100%;
           background-repeat: no-repeat;
-          border-bottom: 2px solid rgba(255, 70, 110, 0.9);
+          border-bottom: 2px solid rgba(255, 70, 110, 0.5);
           animation: curtain 12s linear infinite;
           color: #ffffff;
           text-shadow: 0 1px 2px #000000, 0 0 4px #000000;
