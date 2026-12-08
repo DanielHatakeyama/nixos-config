@@ -35,18 +35,23 @@ let
 
   # Saying "enter" as the last word presses Return after the text is typed.
   # Whisper always punctuates (e.g. "Fix the bug, enter."), so the trailing
-  # word is matched with its punctuation and replaced by a newline, which the
-  # typer sends as Return. Only a trailing, whole-word "enter" counts, so
-  # "I want to enter the building" is typed as spoken. Leading and trailing
-  # whitespace is trimmed here because post_process.trim is off (it would
-  # otherwise strip the newline).
+  # word is matched with its punctuation. Only a trailing, whole-word "enter"
+  # counts, so "I want to enter the building" is typed as spoken.
+  #
+  # The Return is not a newline in the typed text: the typer sends text and
+  # newline as one back-to-back burst, which terminal UIs such as Claude Code
+  # read as a paste, so the newline lands in the prompt instead of
+  # submitting. Instead the word is rewritten to a trailing "submit", which
+  # voxtype's text.smart_auto_submit strips and answers with a separate Return
+  # keypress once typing has finished.
   sed = "${pkgs.gnused}/bin/sed";
   enterPostProcess = pkgs.writeShellScript "voxtype-enter" ''
     text="$(cat | ${sed} -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
     stripped="$(printf '%s' "$text" | ${sed} -E 's/[[:space:]]+\<enter\>[[:space:][:punct:]]*$//I; s/^[[:space:][:punct:]]*enter[[:space:][:punct:]]*$//I')"
     if [ "$stripped" != "$text" ]; then
       # Drop the comma whisper puts before the spoken word ("Fix it, enter.").
-      printf '%s\n' "$(printf '%s' "$stripped" | ${sed} -E 's/[[:space:],]+$//')"
+      body="$(printf '%s' "$stripped" | ${sed} -E 's/[[:space:],]+$//')"
+      printf '%s' "''${body:+$body }submit"
     else
       printf '%s' "$text"
     fi
@@ -323,6 +328,7 @@ in
       state_file = "auto";
       # Hotkey handling lives in Hyprland, see the header comment.
       hotkey.enabled = false;
+      text.smart_auto_submit = true;
       whisper = {
         model = "${model}";
         language = "en";
