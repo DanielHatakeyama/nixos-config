@@ -591,25 +591,27 @@ in
           border-radius: 0;
         }
 
-        /* Curtain: two layers of folds drifting in opposite directions. Each
-           moves by exactly its tile width, so the loop has no visible seam. */
+        /* Curtain: two layers of slanted sunset folds drifting in opposite
+           directions. For the loop to have no seam, each tile width must be
+           the gradient period / sin(163.74deg) = period / 0.28, and each layer
+           must move by exactly that width. */
         @keyframes curtain {
           from { background-position: 0px 0px, 0px 0px; }
-          to { background-position: 480px 0px, -320px 0px; }
+          to { background-position: 500px 0px, -350px 0px; }
         }
 
         window#waybar {
-          background-color: rgba(10, 10, 18, 0.35);
+          background-color: rgba(26, 14, 46, 0.55);
           background-image:
-            linear-gradient(90deg,
-              rgba(255, 59, 78, 0.05), rgba(255, 59, 78, 0.45) 22%,
-              rgba(255, 59, 78, 0.05) 45%, rgba(0, 200, 255, 0.45) 72%,
-              rgba(255, 59, 78, 0.05)),
-            linear-gradient(90deg,
-              rgba(0, 200, 255, 0), rgba(0, 200, 255, 0.28) 30%,
-              rgba(0, 0, 0, 0.25) 55%, rgba(255, 59, 78, 0.28) 78%,
-              rgba(0, 200, 255, 0));
-          background-size: 480px 100%, 320px 100%;
+            repeating-linear-gradient(163.74deg,
+              rgba(123, 47, 247, 0.60) 0px, rgba(214, 51, 132, 0.55) 35px,
+              rgba(255, 122, 61, 0.60) 70px, rgba(214, 51, 132, 0.55) 105px,
+              rgba(123, 47, 247, 0.60) 140px),
+            repeating-linear-gradient(163.74deg,
+              rgba(255, 179, 71, 0) 0px, rgba(255, 179, 71, 0.30) 25px,
+              rgba(255, 94, 138, 0) 49px, rgba(38, 20, 90, 0.45) 74px,
+              rgba(255, 179, 71, 0) 98px);
+          background-size: 500px 100%, 350px 100%;
           background-repeat: repeat;
           animation: curtain 14s linear infinite;
           color: #ffffff;
