@@ -238,7 +238,7 @@ in
         # Blur the wallpaper behind the translucent waybar
         layerrule = [
           "blur on, match:namespace waybar"
-          "ignore_alpha 0.2, match:namespace waybar"
+          "ignore_alpha 0.1, match:namespace waybar"
         ];
 
         # Window rules for application-specific behavior
@@ -531,14 +531,14 @@ in
           };
 
           cpu = {
-            format = "<span color='#00c8ff'></span> {usage}%";
+            format = "<span color='#ffd166'></span> {usage}%";
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           memory = {
-            format = "<span color='#ff3b4e'></span> {percentage}%";
+            format = "<span color='#ff9a3c'></span> {percentage}%";
             interval = 5;
             tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
             on-click = "${config.djh.hyprland.terminal} btop";
@@ -547,13 +547,13 @@ in
           pulseaudio = {
             format = "{icon} {volume}%";
             format-muted = " muted";
-            format-icons = [ "<span color='#00c8ff'></span>" "<span color='#00c8ff'></span>" "<span color='#00c8ff'></span>" ];
+            format-icons = [ "<span color='#ffd166'></span>" "<span color='#ffd166'></span>" "<span color='#ffd166'></span>" ];
             on-click = "${config.djh.hyprland.terminal} pulsemixer";
           };
 
           network = {
-            format-wifi = "<span color='#ff3b4e'></span> {essid}";
-            format-ethernet = "<span color='#ff3b4e'></span> {ifname}";
+            format-wifi = "<span color='#ff9a3c'></span> {essid}";
+            format-ethernet = "<span color='#ff9a3c'></span> {ifname}";
             format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
           };
@@ -566,9 +566,9 @@ in
           };
 
           bluetooth = {
-            format = "<span color='#00c8ff'></span>";
-            format-connected = "<span color='#00c8ff'></span> {device_alias}";
-            format-connected-battery = "<span color='#00c8ff'></span> {device_alias} {device_battery_percentage}%";
+            format = "<span color='#ffd166'></span>";
+            format-connected = "<span color='#ffd166'></span> {device_alias}";
+            format-connected-battery = "<span color='#ffd166'></span> {device_alias} {device_battery_percentage}%";
             tooltip-format = "{controller_alias}\t{controller_address}\n\n{num_connections} connected";
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
@@ -591,29 +591,33 @@ in
           border-radius: 0;
         }
 
-        /* Curtain: two layers of slanted sunset folds drifting in opposite
-           directions. For the loop to have no seam, each tile width must be
-           the gradient period / sin(163.74deg) = period / 0.28, and each layer
-           must move by exactly that width. */
+        /* Sunset curtain. Layers, top to bottom: a static vertical fade (solid
+           at the top, see-through at the bottom), then two sets of slanted
+           folds. Each set moves by exactly one horizontal period (480px and
+           320px), so the loop has no visible seam. */
         @keyframes curtain {
-          from { background-position: 0px 0px, 0px 0px; }
-          to { background-position: 500px 0px, -350px 0px; }
+          from { background-position: 0px 0px, -480px 0px, 0px 0px; }
+          to { background-position: 0px 0px, 0px 0px, -320px 0px; }
         }
 
         window#waybar {
-          background-color: rgba(26, 14, 46, 0.55);
+          background-color: transparent;
           background-image:
-            repeating-linear-gradient(163.74deg,
-              rgba(123, 47, 247, 0.60) 0px, rgba(214, 51, 132, 0.55) 35px,
-              rgba(255, 122, 61, 0.60) 70px, rgba(214, 51, 132, 0.55) 105px,
-              rgba(123, 47, 247, 0.60) 140px),
-            repeating-linear-gradient(163.74deg,
-              rgba(255, 179, 71, 0) 0px, rgba(255, 179, 71, 0.30) 25px,
-              rgba(255, 94, 138, 0) 49px, rgba(38, 20, 90, 0.45) 74px,
-              rgba(255, 179, 71, 0) 98px);
-          background-size: 500px 100%, 350px 100%;
-          background-repeat: repeat;
-          animation: curtain 14s linear infinite;
+            linear-gradient(180deg,
+              rgba(24, 8, 42, 0.80), rgba(24, 8, 42, 0.25) 55%,
+              rgba(24, 8, 42, 0)),
+            repeating-linear-gradient(115deg,
+              rgba(94, 43, 151, 0.60) 0px, rgba(214, 51, 132, 0.65) 109px,
+              rgba(255, 78, 80, 0.65) 217px, rgba(255, 154, 60, 0.70) 300px,
+              rgba(94, 43, 151, 0.60) 435px),
+            repeating-linear-gradient(65deg,
+              rgba(255, 209, 102, 0) 0px, rgba(255, 209, 102, 0.40) 70px,
+              rgba(255, 209, 102, 0) 140px, rgba(40, 10, 70, 0.40) 215px,
+              rgba(255, 209, 102, 0) 290px);
+          background-size: 100% 100%, 3000px 100%, 3000px 100%;
+          background-repeat: no-repeat;
+          border-bottom: 2px solid rgba(255, 154, 60, 0.75);
+          animation: curtain 12s linear infinite;
           color: #ffffff;
           text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
         }
@@ -630,7 +634,7 @@ in
         }
 
         #workspaces button:hover {
-          color: #00c8ff;
+          color: #ffd166;
           background: transparent;
           box-shadow: none;
           text-shadow: none;
@@ -638,12 +642,12 @@ in
 
         #workspaces button.active {
           color: #ffffff;
-          border-bottom-color: #00c8ff;
+          border-bottom-color: #ffd166;
         }
 
         #workspaces button.urgent {
-          color: #ff3b4e;
-          border-bottom-color: #ff3b4e;
+          color: #ff9a3c;
+          border-bottom-color: #ff9a3c;
         }
 
         #window {
@@ -664,11 +668,11 @@ in
         }
 
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
-          color: #ff3b4e;
+          color: #ff9a3c;
         }
 
         #battery.charging {
-          color: #00c8ff;
+          color: #ffd166;
         }
       '';
     };
