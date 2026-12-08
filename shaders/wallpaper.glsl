@@ -59,6 +59,14 @@ float isolated(vec2 px) {
     return luminance(image(px)) - brightest;
 }
 
+// The light a point adds on top of its surroundings. Twinkling scales only this,
+// so a dimmed star fades into the sky instead of leaving a dark spot.
+vec3 excess(vec2 px) {
+    vec3 around = 0.25 * (image(px + vec2(4.0, 0.0)) + image(px - vec2(4.0, 0.0))
+                        + image(px + vec2(0.0, 4.0)) + image(px - vec2(0.0, 4.0)));
+    return max(image(px) - around, 0.0);
+}
+
 // How much of this pixel is open space, which must hold still. Averaged over a
 // neighbourhood so that a painted star counts as part of the sky around it.
 float openSpace(vec2 px, float painted) {
@@ -126,7 +134,7 @@ vec4 hook() {
 
         // The painted stars twinkle where they are.
         float point = smoothstep(0.02, 0.10, isolated(px)) * space;
-        c *= 1.0 + point * 0.9 * sin(t * 2.2 + 6.2831 * hash(floor(px / 4.0)));
+        c += excess(px) * point * 0.9 * sin(t * 2.2 + 6.2831 * hash(floor(px / 4.0)));
 
         // Extra stars, fixed in place.
         c += space * (stars(px, 38.0, 0.30, 1.1, t) * 0.65 + stars(px, 97.0, 0.35, 1.7, t));
@@ -162,7 +170,7 @@ vec4 hook() {
     // City lights flicker on the dark land.
     if (sky < 0.5 && water < 0.5 && c.r > 0.35 && c.r - c.b > 0.12) {
         float lamp = smoothstep(0.04, 0.16, isolated(px));
-        c *= 1.0 + lamp * 0.6 * sin(t * 3.0 + 6.2831 * hash(floor(px / 6.0)));
+        c += excess(px) * lamp * 0.6 * sin(t * 3.0 + 6.2831 * hash(floor(px / 6.0)));
     }
 
     // The sun breathes.
