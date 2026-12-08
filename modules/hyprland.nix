@@ -591,7 +591,7 @@ in
           border-radius: 0;
         }
 
-        /* Son Goku curtain: orange gi, blue undershirt, red, gold aura. A
+        /* Super Saiyan God Goku curtain: crimson, magenta, fiery gold aura. A
            static vertical fade sits over two sets of 45 degree stripes. Each
            set moves by exactly one horizontal period (period * 1.414 = 480px
            and 320px), so the loop has no visible seam. */
@@ -604,20 +604,20 @@ in
           background-color: transparent;
           background-image:
             linear-gradient(180deg,
-              rgba(8, 14, 40, 0.65), rgba(8, 14, 40, 0.20) 55%,
-              rgba(8, 14, 40, 0)),
+              rgba(35, 0, 14, 0.65), rgba(35, 0, 14, 0.20) 55%,
+              rgba(35, 0, 14, 0)),
             repeating-linear-gradient(135deg,
-              rgba(255, 112, 0, 0.82) 0px, rgba(255, 140, 20, 0.82) 125px,
-              rgba(222, 36, 36, 0.78) 150px, rgba(18, 60, 190, 0.80) 175px,
-              rgba(0, 150, 255, 0.80) 285px, rgba(18, 60, 190, 0.80) 315px,
-              rgba(255, 112, 0, 0.82) 339.41px),
+              rgba(150, 0, 35, 0.82) 0px, rgba(230, 20, 55, 0.85) 90px,
+              rgba(255, 45, 120, 0.85) 160px, rgba(255, 80, 40, 0.85) 220px,
+              rgba(220, 15, 50, 0.84) 275px,
+              rgba(150, 0, 35, 0.82) 339.41px),
             repeating-linear-gradient(135deg,
-              rgba(255, 221, 51, 0) 0px, rgba(255, 221, 51, 0) 80px,
-              rgba(255, 221, 51, 0.55) 113px, rgba(255, 221, 51, 0) 146px,
-              rgba(255, 221, 51, 0) 226.27px);
+              rgba(255, 190, 60, 0) 0px, rgba(255, 190, 60, 0) 70px,
+              rgba(255, 190, 60, 0.60) 105px, rgba(255, 90, 160, 0.30) 130px,
+              rgba(255, 90, 160, 0) 160px, rgba(255, 190, 60, 0) 226.27px);
           background-size: 100% 100%, 3000px 100%, 3000px 100%;
           background-repeat: no-repeat;
-          border-bottom: 2px solid rgba(0, 170, 255, 0.85);
+          border-bottom: 2px solid rgba(255, 70, 110, 0.9);
           animation: curtain 12s linear infinite;
           color: #ffffff;
           text-shadow: 0 1px 2px #000000, 0 0 4px #000000;
@@ -647,8 +647,8 @@ in
         }
 
         #workspaces button.urgent {
-          color: #ff5a4d;
-          border-bottom-color: #ff5a4d;
+          color: #ffb347;
+          border-bottom-color: #ffb347;
         }
 
         #window {
@@ -669,7 +669,7 @@ in
         }
 
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
-          color: #ff5a4d;
+          color: #ffb347;
         }
 
         #battery.charging {
