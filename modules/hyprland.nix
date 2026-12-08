@@ -591,9 +591,9 @@ in
           border-radius: 0;
         }
 
-        /* Super Saiyan God Goku curtain: crimson, magenta, fiery gold aura. A
-           static vertical fade sits over two sets of 45 degree stripes. Each
-           set moves by exactly one horizontal period (period * 1.414 = 480px
+        /* Super Saiyan God Goku curtain: crimson, magenta, fiery gold aura, a bit of blue. A
+           static vertical fade sits over two sets of 60 degree stripes. Each
+           set moves by exactly one horizontal period (period * 2 = 480px
            and 320px), so the loop has no visible seam. */
         @keyframes curtain {
           from { background-position: 0px 0px, -480px 0px, 0px 0px; }
@@ -606,17 +606,18 @@ in
             linear-gradient(180deg,
               rgba(35, 0, 14, 0.65), rgba(35, 0, 14, 0.20) 55%,
               rgba(35, 0, 14, 0)),
-            repeating-linear-gradient(135deg,
-              rgba(150, 0, 35, 0.82) 0px, rgba(230, 20, 55, 0.85) 90px,
-              rgba(255, 45, 120, 0.85) 160px, rgba(255, 80, 40, 0.85) 220px,
-              rgba(220, 15, 50, 0.84) 275px,
-              rgba(150, 0, 35, 0.82) 339.41px),
-            repeating-linear-gradient(135deg,
-              rgba(255, 190, 60, 0) 0px, rgba(255, 190, 60, 0) 60px,
-              rgba(255, 200, 70, 0.75) 64px, rgba(255, 130, 50, 0.45) 96px,
-              rgba(255, 130, 50, 0) 100px, rgba(255, 130, 50, 0) 118px,
-              rgba(255, 120, 180, 0.65) 122px, rgba(255, 120, 180, 0.55) 138px,
-              rgba(255, 90, 160, 0) 142px, rgba(255, 190, 60, 0) 226.27px);
+            repeating-linear-gradient(150deg,
+              rgba(150, 0, 35, 0.82) 0px, rgba(230, 20, 55, 0.85) 60px,
+              rgba(255, 45, 120, 0.85) 100px, rgba(255, 80, 40, 0.85) 135px,
+              rgba(220, 15, 50, 0.84) 165px, rgba(40, 40, 190, 0.82) 192px,
+              rgba(0, 170, 255, 0.82) 208px,
+              rgba(150, 0, 35, 0.82) 240px),
+            repeating-linear-gradient(150deg,
+              rgba(255, 190, 60, 0) 0px, rgba(255, 190, 60, 0) 42px,
+              rgba(255, 200, 70, 0.75) 45px, rgba(255, 130, 50, 0.45) 68px,
+              rgba(255, 130, 50, 0) 71px, rgba(255, 130, 50, 0) 83px,
+              rgba(60, 210, 255, 0.70) 86px, rgba(60, 210, 255, 0.55) 97px,
+              rgba(60, 210, 255, 0) 100px, rgba(255, 190, 60, 0) 160px);
           background-size: 100% 100%, 3000px 100%, 3000px 100%;
           background-repeat: no-repeat;
           border-bottom: 2px solid rgba(255, 70, 110, 0.9);
