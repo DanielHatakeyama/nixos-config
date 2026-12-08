@@ -612,9 +612,11 @@ in
               rgba(220, 15, 50, 0.84) 275px,
               rgba(150, 0, 35, 0.82) 339.41px),
             repeating-linear-gradient(135deg,
-              rgba(255, 190, 60, 0) 0px, rgba(255, 190, 60, 0) 70px,
-              rgba(255, 190, 60, 0.60) 105px, rgba(255, 90, 160, 0.30) 130px,
-              rgba(255, 90, 160, 0) 160px, rgba(255, 190, 60, 0) 226.27px);
+              rgba(255, 190, 60, 0) 0px, rgba(255, 190, 60, 0) 60px,
+              rgba(255, 200, 70, 0.75) 64px, rgba(255, 130, 50, 0.45) 96px,
+              rgba(255, 130, 50, 0) 100px, rgba(255, 130, 50, 0) 118px,
+              rgba(255, 120, 180, 0.65) 122px, rgba(255, 120, 180, 0.55) 138px,
+              rgba(255, 90, 160, 0) 142px, rgba(255, 190, 60, 0) 226.27px);
           background-size: 100% 100%, 3000px 100%, 3000px 100%;
           background-repeat: no-repeat;
           border-bottom: 2px solid rgba(255, 70, 110, 0.9);
