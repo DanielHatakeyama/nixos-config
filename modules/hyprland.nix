@@ -531,14 +531,14 @@ in
           };
 
           cpu = {
-            format = "<span color='#ffd166'></span> {usage}%";
+            format = "<span color='#ffe14d'></span> {usage}%";
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           memory = {
-            format = "<span color='#ff9a3c'></span> {percentage}%";
+            format = "<span color='#ffe14d'></span> {percentage}%";
             interval = 5;
             tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
             on-click = "${config.djh.hyprland.terminal} btop";
@@ -547,13 +547,13 @@ in
           pulseaudio = {
             format = "{icon} {volume}%";
             format-muted = " muted";
-            format-icons = [ "<span color='#ffd166'></span>" "<span color='#ffd166'></span>" "<span color='#ffd166'></span>" ];
+            format-icons = [ "<span color='#ffe14d'></span>" "<span color='#ffe14d'></span>" "<span color='#ffe14d'></span>" ];
             on-click = "${config.djh.hyprland.terminal} pulsemixer";
           };
 
           network = {
-            format-wifi = "<span color='#ff9a3c'></span> {essid}";
-            format-ethernet = "<span color='#ff9a3c'></span> {ifname}";
+            format-wifi = "<span color='#ffe14d'></span> {essid}";
+            format-ethernet = "<span color='#ffe14d'></span> {ifname}";
             format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
           };
@@ -566,9 +566,9 @@ in
           };
 
           bluetooth = {
-            format = "<span color='#ffd166'></span>";
-            format-connected = "<span color='#ffd166'></span> {device_alias}";
-            format-connected-battery = "<span color='#ffd166'></span> {device_alias} {device_battery_percentage}%";
+            format = "<span color='#ffe14d'></span>";
+            format-connected = "<span color='#ffe14d'></span> {device_alias}";
+            format-connected-battery = "<span color='#ffe14d'></span> {device_alias} {device_battery_percentage}%";
             tooltip-format = "{controller_alias}\t{controller_address}\n\n{num_connections} connected";
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
@@ -591,10 +591,10 @@ in
           border-radius: 0;
         }
 
-        /* Sunset curtain. Layers, top to bottom: a static vertical fade (solid
-           at the top, see-through at the bottom), then two sets of slanted
-           folds. Each set moves by exactly one horizontal period (480px and
-           320px), so the loop has no visible seam. */
+        /* Son Goku curtain: orange gi, blue undershirt, red, gold aura. A
+           static vertical fade sits over two sets of 45 degree stripes. Each
+           set moves by exactly one horizontal period (period * 1.414 = 480px
+           and 320px), so the loop has no visible seam. */
         @keyframes curtain {
           from { background-position: 0px 0px, -480px 0px, 0px 0px; }
           to { background-position: 0px 0px, 0px 0px, -320px 0px; }
@@ -604,22 +604,23 @@ in
           background-color: transparent;
           background-image:
             linear-gradient(180deg,
-              rgba(24, 8, 42, 0.80), rgba(24, 8, 42, 0.25) 55%,
-              rgba(24, 8, 42, 0)),
-            repeating-linear-gradient(115deg,
-              rgba(94, 43, 151, 0.60) 0px, rgba(214, 51, 132, 0.65) 109px,
-              rgba(255, 78, 80, 0.65) 217px, rgba(255, 154, 60, 0.70) 300px,
-              rgba(94, 43, 151, 0.60) 435px),
-            repeating-linear-gradient(65deg,
-              rgba(255, 209, 102, 0) 0px, rgba(255, 209, 102, 0.40) 70px,
-              rgba(255, 209, 102, 0) 140px, rgba(40, 10, 70, 0.40) 215px,
-              rgba(255, 209, 102, 0) 290px);
+              rgba(8, 14, 40, 0.65), rgba(8, 14, 40, 0.20) 55%,
+              rgba(8, 14, 40, 0)),
+            repeating-linear-gradient(135deg,
+              rgba(255, 112, 0, 0.82) 0px, rgba(255, 140, 20, 0.82) 125px,
+              rgba(222, 36, 36, 0.78) 150px, rgba(18, 60, 190, 0.80) 175px,
+              rgba(0, 150, 255, 0.80) 285px, rgba(18, 60, 190, 0.80) 315px,
+              rgba(255, 112, 0, 0.82) 339.41px),
+            repeating-linear-gradient(135deg,
+              rgba(255, 221, 51, 0) 0px, rgba(255, 221, 51, 0) 80px,
+              rgba(255, 221, 51, 0.55) 113px, rgba(255, 221, 51, 0) 146px,
+              rgba(255, 221, 51, 0) 226.27px);
           background-size: 100% 100%, 3000px 100%, 3000px 100%;
           background-repeat: no-repeat;
-          border-bottom: 2px solid rgba(255, 154, 60, 0.75);
+          border-bottom: 2px solid rgba(0, 170, 255, 0.85);
           animation: curtain 12s linear infinite;
           color: #ffffff;
-          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+          text-shadow: 0 1px 2px #000000, 0 0 4px #000000;
         }
 
         #workspaces {
@@ -634,7 +635,7 @@ in
         }
 
         #workspaces button:hover {
-          color: #ffd166;
+          color: #ffe14d;
           background: transparent;
           box-shadow: none;
           text-shadow: none;
@@ -642,12 +643,12 @@ in
 
         #workspaces button.active {
           color: #ffffff;
-          border-bottom-color: #ffd166;
+          border-bottom-color: #ffe14d;
         }
 
         #workspaces button.urgent {
-          color: #ff9a3c;
-          border-bottom-color: #ff9a3c;
+          color: #ff5a4d;
+          border-bottom-color: #ff5a4d;
         }
 
         #window {
@@ -668,11 +669,11 @@ in
         }
 
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
-          color: #ff9a3c;
+          color: #ff5a4d;
         }
 
         #battery.charging {
-          color: #ffd166;
+          color: #ffe14d;
         }
       '';
     };
