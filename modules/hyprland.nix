@@ -456,16 +456,17 @@ in
     services.hyprpaper = {
       enable = true;
 
+      # hyprpaper >= 0.8 takes `wallpaper { }` blocks; the old `preload` and
+      # "monitor,path" lines no longer work. An empty monitor matches every output.
       settings = {
         splash = false;
 
-        preload = [
-          "${config.home.homeDirectory}/.config/hypr/wallpapers/landscape.png"
-        ];
-
         wallpaper = [
-          "eDP-1,${config.home.homeDirectory}/.config/hypr/wallpapers/landscape.png"
-          "HDMI-A-1,${config.home.homeDirectory}/.config/hypr/wallpapers/landscape.png"
+          {
+            monitor = "";
+            path = "${../wallpapers/landscape.png}";
+            fit_mode = "cover";
+          }
         ];
       };
     };
