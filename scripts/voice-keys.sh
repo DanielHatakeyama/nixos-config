@@ -74,6 +74,7 @@ words="$(printf '%s' "$text" | tr '[:upper:]' '[:lower:]' | tr '[:punct:]\n' ' '
 # Mishearings that swallow the modifier; matched only as the whole recording.
 if [[ "$words" =~ ^\ *(otf|oh\ +tiff|altf)\ *$ ]]; then words="alt f"; fi
 read -ra tokens <<< "$words"
+[ "${#tokens[@]}" -eq 0 ] || [ "${tokens[-1]}" != plus ] || tokens[-1]=endplus
 [ "$text" != "." ] || tokens=(period)
 [ "${#tokens[@]}" -gt 0 ] || type_it
 
@@ -143,6 +144,17 @@ for t in "${tokens[@]}"; do
       continue
     fi
     [ "$times" -eq 0 ] || type_it
+  fi
+
+  # "control plus" / "control minus" zoom: Ctrl+Shift+= and Ctrl+Shift+-.
+  # "plus" anywhere but the end is only a joiner ("control plus t").
+  if [[ " ${mods[*]} " == *" CTRL "* && ("$t" == endplus || "$t" == minus || "$t" == dash) ]]; then
+    [[ " ${mods[*]} " == *" SHIFT "* ]] || mods+=(SHIFT)
+    if [ "$t" = endplus ]; then key=equal; else key=minus; fi
+    add "${count:-1}" "$(join_mods "${mods[@]}"),$key"
+    count="" size=1
+    mods=()
+    continue
   fi
 
   # Keys that are pressed even when said on their own.
