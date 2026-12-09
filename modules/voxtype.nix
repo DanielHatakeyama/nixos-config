@@ -246,6 +246,14 @@ in
       description = "Hyprland key name for the push-to-talk bind.";
     };
 
+    # A bound button is consumed by Hyprland, so it stops reaching applications.
+    mouseButton = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "mouse:276";
+      description = "Mouse button that also acts as the push-to-talk key, or null for none.";
+    };
+
     claude = {
       enable = mkEnableOption "a second push-to-talk key that opens a new Claude Code session in a terminal, starting with the transcription";
 
@@ -365,9 +373,11 @@ in
 
     wayland.windowManager.hyprland.settings = {
       bind = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type start" ]
+        ++ optional (cfg.mouseButton != null) ", ${cfg.mouseButton}, exec, ${ptt} type start"
         ++ optional claudeCfg.enable
         "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route start";
-      bindr = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type stop" ];
+      bindr = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type stop" ]
+        ++ optional (cfg.mouseButton != null) ", ${cfg.mouseButton}, exec, ${ptt} type stop";
       bindri = optional claudeCfg.enable
         "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route stop";
     };
