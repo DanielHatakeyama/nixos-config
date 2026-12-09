@@ -253,6 +253,7 @@ in
           bezier = [
             "snap, 0.16, 1, 0.3, 1"
             "pop, 0.2, 1.15, 0.3, 1"
+            "slideshow, 0.45, 0, 0.55, 1"
           ];
           animation = [
             "windowsIn, 1, 2.2, pop, popin 80%"
@@ -262,7 +263,7 @@ in
             "fadeOut, 1, 1.5, snap"
             "fadeSwitch, 1, 2, snap"
             "border, 1, 3, snap"
-            "workspaces, 1, 2.5, snap, slide"
+            "workspaces, 1, 15, slideshow, slide"
             "layers, 1, 2, snap, fade"
           ];
         };
