@@ -521,8 +521,8 @@ in
         bindm = , mouse:272, movewindow
         bindm = , mouse:273, resizewindow
         bind = , mouse:274, killactive
-        bind = , mouse_down, workspace, e+1
-        bind = , mouse_up, workspace, e-1
+        bind = , mouse_down, workspace, e-1
+        bind = , mouse_up, workspace, e+1
         bindr = , mouse:275, submap, reset
         bind = , escape, submap, reset
         submap = reset
