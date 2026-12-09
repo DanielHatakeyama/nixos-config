@@ -512,19 +512,19 @@ in
       extraConfig = ''
         # Hold the back side button for window control with the mouse alone.
         # Hyprland cannot use a mouse button as a modifier, so the button
-        # enters a submap and its release leaves it. Escape is a way out in
-        # case a release is missed. The release is bound in both places
-        # because Hyprland ignores a release whose press happened in a
-        # different submap.
-        bindr = , mouse:275, submap, reset
+        # enters a submap and its release leaves it. This must be a hold and
+        # never stick, so the release bind drops every condition that would
+        # make Hyprland skip it: i = any modifiers held, l = session locked,
+        # p = a window (VM, remote desktop) is inhibiting shortcuts, u = any
+        # submap. Escape is the way out if the release event itself is lost.
+        bindrilpu = , mouse:275, submap, reset
         submap = mousewm
         bindm = , mouse:272, movewindow
         bindm = , mouse:273, resizewindow
         bind = , mouse:274, killactive
         bind = , mouse_down, workspace, e-1
         bind = , mouse_up, workspace, e+1
-        bindr = , mouse:275, submap, reset
-        bind = , escape, submap, reset
+        bindilp = , escape, submap, reset
         submap = reset
 
         ${config.djh.hyprland.extraConfig}
