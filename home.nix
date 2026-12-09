@@ -53,6 +53,7 @@
   djh.tridactyl.enable = true;
   djh.voxtype.enable = true;
   djh.voxtype.mouseButton = "mouse:276";
+  djh.voxtype.chordButton = "mouse:275";
   djh.voxtype.claude.enable = true;
   djh.zen.enable = true;
 

@@ -220,6 +220,60 @@ let
         ;;
     esac
   '';
+
+  # Holding both mouse buttons at once acts as the Claude key. Hyprland has no
+  # chords, so the buttons report their events here and this keeps the state.
+  #
+  # Whichever button goes down second starts the chord: the second button is
+  # the back one when the forward button was held first (its dictation is
+  # cancelled), and the forward one, bound inside the mousewm submap, when
+  # the back button was held first. A file holds how many buttons of a running
+  # chord are still down. The first release ends the recording and the
+  # second only clears the state, so neither release can be mistaken for a
+  # plain dictation stop. A state file older than five minutes is ignored in
+  # case a release was missed.
+  mouseVoice = pkgs.writeShellScript "mouse-voice" ''
+    event="$1"
+    runtime="''${XDG_RUNTIME_DIR:-/tmp}"
+    chord="$runtime/voxtype-chord"
+
+    chord_active() {
+      [ -n "$(${pkgs.findutils}/bin/find "$chord" -mmin -5 2>/dev/null)" ]
+    }
+
+    # A button of a running chord came up; fails if no chord is running.
+    chord_release() {
+      chord_active || return 1
+      if [ "$(cat "$chord")" -le 1 ]; then
+        rm -f "$chord"
+      else
+        echo 1 > "$chord"
+        ${ptt} route stop
+      fi
+    }
+
+    chord_start() {
+      echo 2 > "$chord"
+      [ -e "$runtime/voxtype-type.pending" ] && touch "$runtime/voxtype-type.cancel"
+      exec ${ptt} route start
+    }
+
+    case "$event" in
+      dictate-down) exec ${ptt} type start ;;
+      dictate-up) chord_release || exec ${ptt} type stop ;;
+      # Short wait so a dictation started by a near-simultaneous press has
+      # registered before it is looked for.
+      chord-down)
+        sleep 0.08
+        if [ -e "$runtime/voxtype-type.pending" ] || [ "$(${voxtype} status)" = recording ]; then
+          chord_start
+        fi
+        ;;
+      chord-up) chord_release || true ;;
+      chord-down-held) chord_start ;;
+    esac
+  '';
+  chordOn = cfg.mouseButton != null && cfg.chordButton != null && claudeCfg.enable;
 in
 {
   options.djh.voxtype = {
@@ -252,6 +306,16 @@ in
       default = null;
       example = "mouse:276";
       description = "Mouse button that also acts as the push-to-talk key, or null for none.";
+    };
+
+    chordButton = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "mouse:275";
+      description = ''
+        Second mouse button. Holding it together with mouseButton acts as the
+        Claude key. Needs mouseButton and claude.enable; null for no chord.
+      '';
     };
 
     claude = {
@@ -371,15 +435,30 @@ in
       Install.WantedBy = [ "graphical-session.target" ];
     };
 
-    wayland.windowManager.hyprland.settings = {
-      bind = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type start" ]
-        ++ optional (cfg.mouseButton != null) ", ${cfg.mouseButton}, exec, ${ptt} type start"
-        ++ optional claudeCfg.enable
-        "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route start";
-      bindr = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type stop" ]
-        ++ optional (cfg.mouseButton != null) ", ${cfg.mouseButton}, exec, ${ptt} type stop";
-      bindri = optional claudeCfg.enable
-        "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route stop";
+    wayland.windowManager.hyprland = {
+      settings = {
+        bind = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type start" ]
+          ++ optional (cfg.mouseButton != null)
+          ", ${cfg.mouseButton}, exec, ${if chordOn then "${mouseVoice} dictate-down" else "${ptt} type start"}"
+          ++ optional chordOn ", ${cfg.chordButton}, exec, ${mouseVoice} chord-down"
+          ++ optional claudeCfg.enable
+          "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route start";
+        bindr = [ "${cfg.bindMods}, ${cfg.bindKey}, exec, ${ptt} type stop" ]
+          ++ optional (cfg.mouseButton != null)
+          ", ${cfg.mouseButton}, exec, ${if chordOn then "${mouseVoice} dictate-up" else "${ptt} type stop"}"
+          ++ optional chordOn ", ${cfg.chordButton}, exec, ${mouseVoice} chord-up";
+        bindri = optional claudeCfg.enable
+          "${claudeCfg.bindMods}, ${claudeCfg.bindKey}, exec, ${ptt} route stop";
+      };
+
+      # With the chord button already held, Hyprland is in the mousewm submap
+      # (modules/hyprland.nix), where only binds placed in it are seen.
+      extraConfig = mkIf chordOn ''
+        submap = mousewm
+        bind = , ${cfg.mouseButton}, exec, ${mouseVoice} chord-down-held
+        bindr = , ${cfg.mouseButton}, exec, ${mouseVoice} chord-up
+        submap = reset
+      '';
     };
   };
 }
