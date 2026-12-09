@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, hyprlandPkgs ? pkgs, ... }:
 
 with lib;
 
@@ -68,6 +68,29 @@ in
       type = types.lines;
       default = "";
       description = "Additional Hyprland configuration";
+    };
+
+    cube = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          PowerPoint-style 3D cube transition between workspaces (plugins/hyprcube),
+          with the stone-sliding meme sound. Replaces the built-in workspace slide.
+        '';
+      };
+
+      durationMs = mkOption {
+        type = types.ints.positive;
+        default = 1400;
+        description = "Length of the cube rotation in milliseconds";
+      };
+
+      depth = mkOption {
+        type = types.float;
+        default = 1.6;
+        description = "Camera distance in cube widths. Smaller is a stronger perspective.";
+      };
     };
   };
 
@@ -146,6 +169,9 @@ in
       package = pkgs.hyprland;
       systemd.enable = true;
       xwayland.enable = true;
+      plugins = optional config.djh.hyprland.cube.enable (hyprlandPkgs.callPackage ../plugins/hyprcube/default.nix {
+        inherit (config.djh.hyprland.cube) durationMs depth;
+      });
       # Pinned explicitly rather than relying on home-manager's
       # stateVersion-gated default (which silently switches to "lua" once
       # home.stateVersion reaches 26.05) — this whole config is hyprlang
@@ -263,7 +289,9 @@ in
             "fadeOut, 1, 1.5, snap"
             "fadeSwitch, 1, 2, snap"
             "border, 1, 3, snap"
-            "workspaces, 1, 15, slideshow, slide"
+            # The cube plugin draws the workspace transition itself, so the
+            # compositor's own slide has to be off while it is enabled.
+            (if config.djh.hyprland.cube.enable then "workspaces, 0" else "workspaces, 1, 15, slideshow, slide")
             "layers, 1, 2, snap, fade"
           ];
         };

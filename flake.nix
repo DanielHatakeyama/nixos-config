@@ -3,6 +3,11 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Hyprland plugins are ABI-bound to the compositor that loads them, and the
+    # session runs the Hyprland that /etc/nixos builds. This is that flake's
+    # nixpkgs revision, used only to build plugins (modules/hyprland.nix); bump
+    # it together with /etc/nixos/flake.lock.
+    nixpkgs-hyprland.url = "github:NixOS/nixpkgs/151fa4e8ddfdd8dd25d945ad94ed54a13de9f6e4";
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -17,7 +22,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, zen-browser, git-hooks, ... }:
+  outputs = { self, nixpkgs, nixpkgs-hyprland, home-manager, zen-browser, git-hooks, ... }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
@@ -41,6 +46,7 @@
     {
       homeConfigurations.djh = home-manager.lib.homeManagerConfiguration {
         inherit pkgs;
+        extraSpecialArgs.hyprlandPkgs = import nixpkgs-hyprland { inherit system; };
         modules = [
           ./home.nix
           # Zen Browser is not in nixpkgs; this flake input provides the package
