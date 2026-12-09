@@ -71,6 +71,8 @@ words="$(printf '%s' "$text" | tr '[:upper:]' '[:lower:]' | tr '[:punct:]\n' ' '
   sed -E 's/\bpage (up|down)\b/page\1/g; s/\b(back|fact|pack|thanks) +(space|base)\b/backspace/g; s/\bspace bar\b/spacebar/g;
     s/\b(up|down|left|right) arrow\b/\1arrow/g; s/\barrow (up|down|left|right)\b/\1arrow/g;
     s/\bf ([0-9]{1,2})\b/f\1/g')"
+# Mishearings that swallow the modifier; matched only as the whole recording.
+if [[ "$words" =~ ^\ *(otf|oh\ +tiff|altf)\ *$ ]]; then words="alt f"; fi
 read -ra tokens <<< "$words"
 [ "$text" != "." ] || tokens=(period)
 [ "${#tokens[@]}" -gt 0 ] || type_it
