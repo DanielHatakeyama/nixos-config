@@ -260,6 +260,9 @@ in
         ];
 
         bind = [
+          # Back side button: hold for mouse window control (see mousewm submap)
+          ", mouse:275, submap, mousewm"
+
           # Window focus (matching skhd cmd+hjkl -> Super+hjkl after key swap)
           "SUPER, h, movefocus, l"
           "SUPER, j, movefocus, d"
@@ -467,7 +470,23 @@ in
       };
 
       # Additional configuration from user
-      extraConfig = config.djh.hyprland.extraConfig;
+      extraConfig = ''
+        # Hold the back side button for window control with the mouse alone.
+        # Hyprland cannot use a mouse button as a modifier, so the button
+        # enters a submap and its release leaves it. Escape is a way out in
+        # case a release is missed.
+        submap = mousewm
+        bindm = , mouse:272, movewindow
+        bindm = , mouse:273, resizewindow
+        bind = , mouse:274, killactive
+        bind = , mouse_down, workspace, e+1
+        bind = , mouse_up, workspace, e-1
+        bindr = , mouse:275, submap, reset
+        bind = , escape, submap, reset
+        submap = reset
+
+        ${config.djh.hyprland.extraConfig}
+      '';
     };
 
     # Hyprpaper configuration - set wallpapers for all monitors
