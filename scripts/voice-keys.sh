@@ -72,7 +72,40 @@ words="$(printf '%s' "$text" | tr '[:upper:]' '[:lower:]' | tr '[:punct:]\n' ' '
     s/\b(up|down|left|right) arrow\b/\1arrow/g; s/\barrow (up|down|left|right)\b/\1arrow/g;
     s/\bf ([0-9]{1,2})\b/f\1/g')"
 read -ra tokens <<< "$words"
+[ "$text" != "." ] || tokens=(period)
 [ "${#tokens[@]}" -gt 0 ] || type_it
+
+# Vim-style counts: "three control backspace" (also "... times three").
+# "period", "dot" or "repeat" presses the previous key command again.
+last_file="${XDG_RUNTIME_DIR:-/tmp}/voice-keys.last"
+count=""  # repeat count waiting for its command
+times=0   # just heard "times" after a command
+size=0    # how many entries the last command added
+repeated=0
+
+number() {
+  case "$1" in
+    [1-9] | [1-4][0-9] | 50) echo "$1" ;;
+    one) echo 1 ;;
+    two) echo 2 ;;
+    three) echo 3 ;;
+    four) echo 4 ;;
+    five) echo 5 ;;
+    six) echo 6 ;;
+    seven) echo 7 ;;
+    eight) echo 8 ;;
+    nine) echo 9 ;;
+    ten) echo 10 ;;
+    *) return 1 ;;
+  esac
+}
+
+# add COUNT COMBO...
+add() {
+  local n="$1" i
+  shift
+  for ((i = 0; i < n; i++)); do combos+=("$@"); done
+}
 
 mods=()   # modifiers waiting for a key
 combos=() # "MODS,Key"
@@ -81,6 +114,35 @@ join_mods() { local IFS=' '; printf '%s' "$*"; }
 
 for t in "${tokens[@]}"; do
   key=""
+  case "$t" in
+    period | dot | repeat)
+      [ "${#mods[@]}" -eq 0 ] && [ -s "$last_file" ] || type_it
+      mapfile -t previous < "$last_file"
+      add "${count:-1}" "${previous[@]}"
+      count="" size="${#previous[@]}" repeated=1
+      continue
+      ;;
+  esac
+  if [ "${#mods[@]}" -eq 0 ]; then
+    if [ "$t" = times ]; then
+      # "three times X" already has its count; "X times three" gets one next.
+      [ -n "$count" ] && continue
+      [ "$size" -gt 0 ] || type_it
+      times=1
+      continue
+    fi
+    if n="$(number "$t")"; then
+      if [ "$times" -eq 1 ]; then
+        add $((n - 1)) "${combos[@]: -$size}"
+        times=0 size=0
+      else
+        count="$n"
+      fi
+      continue
+    fi
+    [ "$times" -eq 0 ] || type_it
+  fi
+
   # Keys that are pressed even when said on their own.
   case "$t" in
     # Aliases are mishearings seen in the voxtype log.
@@ -138,7 +200,8 @@ for t in "${tokens[@]}"; do
   fi
 
   [ -n "$key" ] || type_it
-  combos+=("$(join_mods "${mods[@]}"),$key")
+  add "${count:-1}" "$(join_mods "${mods[@]}"),$key"
+  count="" size=1
   mods=()
 done
 
@@ -152,10 +215,14 @@ if [ "${#mods[@]}" -gt 0 ]; then
     ALT) key=Alt_L ;;
     SUPER) key=Super_L ;;
   esac
-  combos+=("$(join_mods "${mods[@]}"),$key")
+  add "${count:-1}" "$(join_mods "${mods[@]}"),$key"
+  count=""
 fi
 
-[ "${#combos[@]}" -gt 0 ] || type_it
+# A number or "times" left over means this was not a command.
+[ -z "$count" ] && [ "$times" -eq 0 ] && [ "${#combos[@]}" -gt 0 ] || type_it
+[ "${#combos[@]}" -le 100 ] || type_it
+[ "$repeated" -eq 1 ] || printf '%s\n' "${combos[@]}" > "$last_file"
 
 run() {
   if [ -n "${VOICE_KEYS_DRY_RUN:-}" ]; then
