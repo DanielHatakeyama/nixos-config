@@ -24,10 +24,30 @@ let
     hash = modelHashes.${cfg.model};
   };
 
+  # Parakeet TDT 0.6b v2 (English, int8), pinned to one revision.
+  parakeetModel = pkgs.linkFarm "parakeet-tdt-0.6b-v2-int8" (mapAttrsToList
+    (name: hash: {
+      inherit name;
+      path = pkgs.fetchurl {
+        url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/${name}";
+        inherit hash;
+      };
+    })
+    {
+      "config.json" = "sha256-ZmkDx2uXmMrywhCv1PbNYLCKjb+YAOyNejvA0hSKxGY=";
+      "decoder_joint-model.int8.onnx" = "sha256-pEn0ms1ol51BhlHdLctzfMDxvwIl4AninuMmNU7b99M=";
+      "encoder-model.int8.onnx" = "sha256-PgWB/aarhDiItR5W1+54ttW8MjfsETrx9zLR1ShqoVU=";
+      "nemo128.onnx" = "sha256-qf3hSG6/zAjzKNda1GEMZ4Nf6ljHO6V+Mgmm9s8Bnp8=";
+      "vocab.txt" = "sha256-7BgrcN1CETr/bFNyx1ysWMlSRD6yIyL1e71/U5d9SX0=";
+    });
+
+  parakeet = cfg.engine == "parakeet";
+
   # The stock nixpkgs build compiles ggml without SIMD, which made even
   # base.en take ~20s per clip on CPU. Vulkan runs on the Intel iGPU and
   # brings small.en down to a few seconds and base.en to about one.
-  package = pkgs.voxtype.override { vulkanSupport = true; };
+  # Parakeet needs the ONNX build, which runs on the CPU.
+  package = if parakeet then pkgs.voxtype-onnx else pkgs.voxtype.override { vulkanSupport = true; };
 
   voxtype = "${package}/bin/voxtype";
 
@@ -271,10 +291,16 @@ in
   options.djh.voxtype = {
     enable = mkEnableOption "voxtype local push-to-talk dictation";
 
+    engine = mkOption {
+      type = types.enum [ "parakeet" "whisper" ];
+      default = "parakeet";
+      description = "Speech recognition engine.";
+    };
+
     model = mkOption {
       type = types.enum (attrNames modelHashes);
       default = "base.en";
-      description = "Whisper model: smaller is faster, larger is more accurate.";
+      description = "Model for the whisper engine: smaller is faster, larger is more accurate.";
     };
 
     # Hyprland modifier names are post-xkb: kb_options swaps Alt and Super
@@ -384,14 +410,22 @@ in
   config = mkIf cfg.enable {
     home.packages = [ package ] ++ optional claudeCfg.enable voiceEscalate;
 
-    xdg.configFile."voxtype/config.toml".source = settingsFormat.generate "voxtype-config.toml" {
+    xdg.configFile."voxtype/config.toml".source = settingsFormat.generate "voxtype-config.toml" ({
       state_file = "auto";
       # Hotkey handling lives in Hyprland, see the header comment.
       hotkey.enabled = false;
+      inherit (cfg) engine;
+    } // (if parakeet then {
+      parakeet = {
+        model = "${parakeetModel}";
+        model_type = "tdt";
+      };
+    } else {
       whisper = {
         model = "${model}";
         language = "en";
       };
+    }) // {
       output = {
         mode = "type";
         fallback_to_clipboard = true;
@@ -409,7 +443,7 @@ in
           on_no_speech = false;
         };
       };
-    };
+    });
 
     systemd.user.services.voxtype = {
       Unit = {
