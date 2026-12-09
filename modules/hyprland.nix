@@ -7,6 +7,28 @@ let
   # hardcoded ~/.config/home-manager/... location that breaks if this repo
   # isn't checked out at exactly that path.
   audioSwitch = pkgs.writeShellScript "audio-switch" (builtins.readFile ../scripts/audio-switch.sh);
+
+  # The waybar animations button flips the running compositor's setting. It is
+  # not persisted: a reload returns to the configured default (on).
+  hyprctl = "${pkgs.hyprland}/bin/hyprctl";
+  animationsOn = "${hyprctl} getoption animations:enabled | ${pkgs.gnugrep}/bin/grep -q 'int: 1'";
+
+  animationsToggle = pkgs.writeShellScript "animations-toggle" ''
+    if ${animationsOn}; then
+      ${hyprctl} keyword animations:enabled 0
+    else
+      ${hyprctl} keyword animations:enabled 1
+    fi
+    ${pkgs.procps}/bin/pkill -RTMIN+9 waybar
+  '';
+
+  animationsStatus = pkgs.writeShellScript "animations-status" ''
+    if ${animationsOn}; then
+      echo '{"text": "󰓅", "class": "on", "tooltip": "Window animations: on"}'
+    else
+      echo '{"text": "󰓅", "class": "off", "tooltip": "Window animations: off"}'
+    fi
+  '';
 in
 {
   options.djh.hyprland = {
@@ -224,8 +246,25 @@ in
         };
 
         # Animation configuration
+        # Short ease-out curves keep movement feeling instant while still
+        # easing into place; "pop" overshoots slightly for new windows.
         animations = {
-          enabled = false; # Disabled per user preference
+          enabled = true;
+          bezier = [
+            "snap, 0.16, 1, 0.3, 1"
+            "pop, 0.2, 1.15, 0.3, 1"
+          ];
+          animation = [
+            "windowsIn, 1, 2.2, pop, popin 80%"
+            "windowsOut, 1, 1.6, snap, popin 85%"
+            "windowsMove, 1, 2.2, snap"
+            "fadeIn, 1, 2, snap"
+            "fadeOut, 1, 1.5, snap"
+            "fadeSwitch, 1, 2, snap"
+            "border, 1, 3, snap"
+            "workspaces, 1, 2.5, snap, slide"
+            "layers, 1, 2, snap, fade"
+          ];
         };
 
         # Layout configuration (dwindle = BSP-like)
@@ -534,7 +573,7 @@ in
           height = 32;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ [ "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -550,6 +589,14 @@ in
           clock = {
             format = "{:%a %b %d  %H:%M}";
             tooltip-format = "{:%Y-%m-%d | %H:%M:%S}";
+          };
+
+          "custom/animations" = {
+            exec = "${animationsStatus}";
+            return-type = "json";
+            interval = "once";
+            signal = 9;
+            on-click = "${animationsToggle}";
           };
 
           cpu = {
@@ -686,7 +733,7 @@ in
           font-weight: bold;
         }
 
-        #custom-wallpaper, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
+        #custom-wallpaper, #custom-animations, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
           padding: 0 10px;
         }
 
@@ -698,7 +745,7 @@ in
           color: #ff6f61;
         }
 
-        #custom-wallpaper.on {
+        #custom-wallpaper.on, #custom-animations.on {
           color: #ffb482;
         }
 
