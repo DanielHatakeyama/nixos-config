@@ -68,7 +68,7 @@ fi
 
 # Whisper writes combos many ways: "Control-Shift-T.", "Ctrl+Shift+T".
 words="$(printf '%s' "$text" | tr '[:upper:]' '[:lower:]' | tr '[:punct:]\n' ' ' |
-  sed -E 's/\bpage (up|down)\b/page\1/g; s/\b(back|fact|pack|thanks) (space|base)\b/backspace/g; s/\bspace bar\b/spacebar/g;
+  sed -E 's/\bpage (up|down)\b/page\1/g; s/\b(back|fact|pack|thanks) +(space|base)\b/backspace/g; s/\bspace bar\b/spacebar/g;
     s/\b(up|down|left|right) arrow\b/\1arrow/g; s/\barrow (up|down|left|right)\b/\1arrow/g;
     s/\bf ([0-9]{1,2})\b/f\1/g')"
 read -ra tokens <<< "$words"
