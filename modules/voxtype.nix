@@ -33,25 +33,17 @@ let
 
   settingsFormat = pkgs.formats.toml { };
 
-  # Saying only "enter" presses Return in the focused window. Whisper always
-  # punctuates and capitalizes ("Enter."), so the match ignores case and
-  # surrounding punctuation. The whole transcription must be the word, so
-  # "I want to enter the building" is typed as spoken.
-  #
-  # Return is sent by Hyprland as its own keypress rather than as a newline in
-  # the typed text, because the typer delivers text and newline as one burst
-  # that terminal UIs such as Claude Code read as a paste. The script prints
-  # nothing in that case, which only works because fallback_on_empty is off:
-  # otherwise voxtype would type the original word.
-  sed = "${pkgs.gnused}/bin/sed";
-  enterPostProcess = pkgs.writeShellScript "voxtype-enter" ''
-    text="$(cat | ${sed} -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
-    if printf '%s' "$text" | ${pkgs.gnugrep}/bin/grep -qiE '^[[:space:][:punct:]]*enter[[:space:][:punct:]]*$'; then
-      ${pkgs.hyprland}/bin/hyprctl dispatch sendshortcut ", Return, activewindow" > /dev/null
-    else
-      printf '%s' "$text"
-    fi
-  '';
+  # Speaking only key names ("escape", "control shift t") presses them instead
+  # of typing the words; anything else is typed as spoken. The keys are sent by
+  # Hyprland rather than as typed text, because terminal UIs such as Claude
+  # Code read a typed burst as a paste. The script prints nothing in that case,
+  # which only works because fallback_on_empty is off: otherwise voxtype would
+  # type the original words.
+  keysPostProcess = getExe (pkgs.writeShellApplication {
+    name = "voxtype-keys";
+    runtimeInputs = with pkgs; [ coreutils gnused jq hyprland ];
+    text = builtins.readFile ../scripts/voice-keys.sh;
+  });
 
   # Second push-to-talk key: instead of typing the transcription, route it.
   #
@@ -404,7 +396,7 @@ in
         mode = "type";
         fallback_to_clipboard = true;
         post_process = {
-          command = "${enterPostProcess}";
+          command = "${keysPostProcess}";
           trim = false;
           fallback_on_empty = false;
         };
