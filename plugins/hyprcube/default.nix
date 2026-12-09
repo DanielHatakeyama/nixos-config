@@ -1,4 +1,4 @@
-{ lib, hyprlandPlugins, cmake, pkg-config, pipewire, fetchurl, durationMs ? 1400, depth ? 1.6 }:
+{ lib, hyprlandPlugins, cmake, pkg-config, pipewire, fetchurl, durationMs ? 1400, depth ? 1.6, fallbackAnimation ? "workspaces, 1, 4, default, slide" }:
 
 let
   # The "stone sliding" meme sound effect, pinned by hash.
@@ -20,6 +20,7 @@ hyprlandPlugins.mkHyprlandPlugin {
     (lib.cmakeFeature "CUBE_DEPTH" (toString depth))
     (lib.cmakeFeature "CUBE_PLAYER" "${pipewire}/bin/pw-play")
     (lib.cmakeFeature "CUBE_SOUND" "${stoneSound}")
+    (lib.cmakeFeature "CUBE_FALLBACK_ANIMATION" fallbackAnimation)
   ];
 
   meta = {

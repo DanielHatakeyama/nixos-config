@@ -29,6 +29,28 @@ let
       echo '{"text": "󰓅", "class": "off", "tooltip": "Window animations: off"}'
     fi
   '';
+
+  # The workspace slide used whenever the cube transition is off. The cube plugin
+  # restores exactly this line when toggled off, so the two cannot drift apart.
+  workspaceSlide = "workspaces, 1, 15, slideshow, slide";
+
+  # Independent of the animations button: the cube draws its own transition, so
+  # it works with regular animations on or off. State lives in the plugin and is
+  # mirrored to a file in the runtime dir for the status script.
+  cubeState = "\${XDG_RUNTIME_DIR:-/tmp}/hyprcube-state";
+
+  cubeToggle = pkgs.writeShellScript "cube-toggle" ''
+    ${hyprctl} dispatch hyprcube:toggle
+    ${pkgs.procps}/bin/pkill -RTMIN+10 waybar
+  '';
+
+  cubeStatus = pkgs.writeShellScript "cube-status" ''
+    if [ "$(cat "${cubeState}" 2>/dev/null)" = on ]; then
+      echo '{"text": "󰆧", "class": "on", "tooltip": "Cube transition: on"}'
+    else
+      echo '{"text": "󰆧", "class": "off", "tooltip": "Cube transition: off"}'
+    fi
+  '';
 in
 {
   options.djh.hyprland = {
@@ -171,6 +193,7 @@ in
       xwayland.enable = true;
       plugins = optional config.djh.hyprland.cube.enable (hyprlandPkgs.callPackage ../plugins/hyprcube/default.nix {
         inherit (config.djh.hyprland.cube) durationMs depth;
+        fallbackAnimation = workspaceSlide;
       });
       # Pinned explicitly rather than relying on home-manager's
       # stateVersion-gated default (which silently switches to "lua" once
@@ -291,7 +314,7 @@ in
             "border, 1, 3, snap"
             # The cube plugin draws the workspace transition itself, so the
             # compositor's own slide has to be off while it is enabled.
-            (if config.djh.hyprland.cube.enable then "workspaces, 0" else "workspaces, 1, 15, slideshow, slide")
+            (if config.djh.hyprland.cube.enable then "workspaces, 0" else workspaceSlide)
             "layers, 1, 2, snap, fade"
           ];
         };
@@ -602,7 +625,7 @@ in
           height = 32;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -626,6 +649,14 @@ in
             interval = "once";
             signal = 9;
             on-click = "${animationsToggle}";
+          };
+
+          "custom/cube" = {
+            exec = "${cubeStatus}";
+            return-type = "json";
+            interval = "once";
+            signal = 10;
+            on-click = "${cubeToggle}";
           };
 
           cpu = {
@@ -762,7 +793,7 @@ in
           font-weight: bold;
         }
 
-        #custom-wallpaper, #custom-animations, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
+        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
           padding: 0 10px;
         }
 
@@ -774,7 +805,7 @@ in
           color: #ff6f61;
         }
 
-        #custom-wallpaper.on, #custom-animations.on {
+        #custom-wallpaper.on, #custom-animations.on, #custom-cube.on {
           color: #ffb482;
         }
 

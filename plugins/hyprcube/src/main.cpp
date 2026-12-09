@@ -10,6 +10,8 @@
 #define WLR_USE_UNSTABLE
 
 #include <sys/wait.h>
+#include <cstdio>
+#include <cstdlib>
 #include <unistd.h>
 
 #include <algorithm>
@@ -39,6 +41,9 @@
 #ifndef CUBE_SOUND
 #define CUBE_SOUND ""
 #endif
+#ifndef CUBE_FALLBACK_ANIMATION
+#define CUBE_FALLBACK_ANIMATION "workspaces, 1, 4, default, slide"
+#endif
 #ifndef CUBE_DEPTH
 #define CUBE_DEPTH 1.6
 #endif
@@ -64,6 +69,8 @@ namespace {
 
     CHyprSignalListener g_workspaceListener;
     CHyprSignalListener g_renderListener;
+    CHyprSignalListener g_reloadListener;
+    bool                g_enabled = true;
     HANDLE              PHANDLE = nullptr;
 
     struct SGL {
@@ -352,6 +359,39 @@ void main() {
         });
     }
 
+    std::string stateFile() {
+        const char* RT = getenv("XDG_RUNTIME_DIR");
+        return std::string(RT ? RT : "/tmp") + "/hyprcube-state";
+    }
+
+    // The compositor's own workspace slide would move the incoming workspace
+    // while it is being captured, so it is off while the cube is on and comes
+    // back when the cube is off. Independent of animations:enabled, which keeps
+    // governing every other animation (and the slide, once the cube is off).
+    void applyState() {
+        HyprlandAPI::invokeHyprctlCommand("keyword", std::string("animation ") + (g_enabled ? "workspaces, 0" : CUBE_FALLBACK_ANIMATION));
+        if (FILE* f = fopen(stateFile().c_str(), "w")) {
+            fputs(g_enabled ? "on\n" : "off\n", f);
+            fclose(f);
+        }
+        if (!g_enabled)
+            for (auto& [name, s] : g_state)
+                s.animating = false;
+    }
+
+    SDispatchResult dispatchToggle(std::string arg) {
+        if (arg == "on")
+            g_enabled = true;
+        else if (arg == "off")
+            g_enabled = false;
+        else
+            g_enabled = !g_enabled;
+        applyState();
+        for (const auto& m : State::monitorState()->monitors())
+            requestFrame(m->m_name);
+        return {};
+    }
+
     void onWorkspaceActive(PHLWORKSPACE ws) {
         if (!ws || ws->m_isSpecialWorkspace)
             return;
@@ -360,7 +400,7 @@ void main() {
             return;
 
         auto& s = g_state[MON->m_name];
-        if (s.lastWs != WORKSPACE_INVALID && s.lastWs != ws->m_id && s.haveSnap) {
+        if (g_enabled && s.lastWs != WORKSPACE_INVALID && s.lastWs != ws->m_id && s.haveSnap) {
             s.direction = ws->m_id > s.lastWs ? 1.F : -1.F;
             s.animating = true;
             s.start     = Clock::now();
@@ -371,7 +411,7 @@ void main() {
     }
 
     void onRenderStage(eRenderStage stage) {
-        if (stage != RENDER_LAST_MOMENT)
+        if (stage != RENDER_LAST_MOMENT || !g_enabled)
             return;
 
         const auto MON = g_pHyprRenderer->m_renderData.pMonitor.lock();
@@ -402,6 +442,9 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_workspaceListener = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE ws) { onWorkspaceActive(ws); });
     g_renderListener    = Event::bus()->m_events.render.stage.listen([](eRenderStage stage) { onRenderStage(stage); });
+    g_reloadListener    = Event::bus()->m_events.config.reloaded.listen([] { applyState(); });
+    HyprlandAPI::addDispatcherV2(PHANDLE, "hyprcube:toggle", dispatchToggle);
+    applyState();
 
     return {"hyprcube", "PowerPoint-style 3D cube workspace transition", "djh", "0.1"};
 }
@@ -409,5 +452,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 APICALL EXPORT void PLUGIN_EXIT() {
     g_workspaceListener.reset();
     g_renderListener.reset();
+    g_reloadListener.reset();
+    HyprlandAPI::removeDispatcher(PHANDLE, "hyprcube:toggle");
+    g_enabled = false;
+    applyState();
+    unlink(stateFile().c_str());
     g_state.clear();
 }
