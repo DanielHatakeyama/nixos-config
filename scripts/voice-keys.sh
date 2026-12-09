@@ -85,8 +85,9 @@ for t in "${tokens[@]}"; do
   case "$t" in
     control | ctrl) mods+=(CTRL); continue ;;
     shift) mods+=(SHIFT); continue ;;
-    alt) mods+=(ALT); continue ;;
-    super | windows | meta) mods+=(SUPER); continue ;;
+    # Swapped like the physical keys (altwin:swap_alt_win in hyprland.nix).
+    alt) mods+=(SUPER); continue ;;
+    super | windows | meta) mods+=(ALT); continue ;;
     plus | then) continue ;;
     enter | return) key=Return ;;
     escape | esc) key=Escape ;;
