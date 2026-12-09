@@ -474,7 +474,10 @@ in
         # Hold the back side button for window control with the mouse alone.
         # Hyprland cannot use a mouse button as a modifier, so the button
         # enters a submap and its release leaves it. Escape is a way out in
-        # case a release is missed.
+        # case a release is missed. The release is bound in both places
+        # because Hyprland ignores a release whose press happened in a
+        # different submap.
+        bindr = , mouse:275, submap, reset
         submap = mousewm
         bindm = , mouse:272, movewindow
         bindm = , mouse:273, resizewindow
