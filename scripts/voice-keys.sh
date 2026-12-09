@@ -60,7 +60,8 @@ spell() {
   printf '%s' "$out"
 }
 
-if spelled="$(spell)"; then
+# "F 5" is the function key, not spelling.
+if ! [[ "${text,,}" =~ ^f[\ -]?([1-9]|1[0-2])\.?$ ]] && spelled="$(spell)"; then
   printf '%s' "$spelled"
   exit 0
 fi
