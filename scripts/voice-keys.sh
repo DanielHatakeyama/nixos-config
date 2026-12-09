@@ -68,7 +68,7 @@ fi
 
 # Whisper writes combos many ways: "Control-Shift-T.", "Ctrl+Shift+T".
 words="$(printf '%s' "$text" | tr '[:upper:]' '[:lower:]' | tr '[:punct:]\n' ' ' |
-  sed -E 's/\bpage (up|down)\b/page\1/g; s/\bback space\b/backspace/g; s/\bspace bar\b/spacebar/g;
+  sed -E 's/\bpage (up|down)\b/page\1/g; s/\b(back|fact|pack|thanks) (space|base)\b/backspace/g; s/\bspace bar\b/spacebar/g;
     s/\b(up|down|left|right) arrow\b/\1arrow/g; s/\barrow (up|down|left|right)\b/\1arrow/g;
     s/\bf ([0-9]{1,2})\b/f\1/g')"
 read -ra tokens <<< "$words"
@@ -83,16 +83,17 @@ for t in "${tokens[@]}"; do
   key=""
   # Keys that are pressed even when said on their own.
   case "$t" in
-    control | ctrl) mods+=(CTRL); continue ;;
+    # Aliases are mishearings seen in the voxtype log.
+    control | controls | ctrl) mods+=(CTRL); continue ;;
     shift) mods+=(SHIFT); continue ;;
     # Swapped like the physical keys (altwin:swap_alt_win in hyprland.nix).
-    alt) mods+=(SUPER); continue ;;
+    alt | halt) mods+=(SUPER); continue ;;
     super | windows | meta) mods+=(ALT); continue ;;
     plus | then) continue ;;
-    enter | return) key=Return ;;
+    enter | return | answer | inter) key=Return ;;
     escape | esc) key=Escape ;;
     tab) key=Tab ;;
-    backspace) key=BackSpace ;;
+    backspace | backstage | packspace) key=BackSpace ;;
     delete) key=Delete ;;
     spacebar) key=space ;;
     uparrow) key=Up ;;
@@ -116,6 +117,7 @@ for t in "${tokens[@]}"; do
       home) key=Home ;;
       end) key=End ;;
       # How whisper tends to spell a spoken letter.
+      packs) key=BackSpace ;;
       be | bee) key=b ;;
       see | sea) key=c ;;
       tea | tee) key=t ;;
