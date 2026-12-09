@@ -12,6 +12,59 @@ type_it() {
   exit 0
 }
 
+# Spelling. Whisper writes spoken letters as "G-R-A-Z-E.", "H O U S E",
+# "H.O.U.S.E" or clumps such as "DoGS"; "space" separates words. Such input is
+# typed lowercase and joined: "DoGS space IN space H.O.U.S.E" -> "dogs in house".
+# It counts as spelling only if every stretch between "space"s is either all
+# spelled letters or one single word, and there is a spelled stretch or at
+# least two "space"s, so ordinary sentences containing "space" are left alone.
+spell() {
+  local flat t low out="" seg="" n=0 plain=0 spaces=0 evidence=0 letters
+  flat="$(printf '%s' "$text" | sed -E 's/\bspace\b/ space /Ig' | tr ',\n' '  ')"
+  local -a parts
+  read -ra parts <<< "$flat"
+
+  # Closes the stretch collected since the last "space".
+  end_segment() {
+    [ "$plain" -eq 0 ] || [ "$n" -eq 1 ] || return 1
+    out+="$seg"
+    seg="" n=0 plain=0
+  }
+
+  for t in "${parts[@]}"; do
+    # Drop surrounding punctuation, including the dashes left around "space".
+    t="${t#"${t%%[[:alnum:]]*}"}"
+    t="${t%"${t##*[[:alnum:]]}"}"
+    [ -n "$t" ] || continue
+    low="${t,,}"
+    if [ "$low" = space ]; then
+      end_segment || return 1
+      out+=" "
+      spaces=$((spaces + 1))
+      continue
+    fi
+    if [[ "$t" =~ ^[[:alnum:]]([-.][[:alnum:]])*$ || "$t" =~ ^[[:alpha:]]*[[:upper:]][[:alpha:]]*[[:upper:]][[:alpha:]]*$ ]]; then
+      evidence=1
+    elif [[ "$t" =~ ^[[:alpha:]]+$ ]]; then
+      plain=1
+    else
+      return 1
+    fi
+    letters="${low//[-.]/}"
+    seg+="$letters"
+    n=$((n + 1))
+  done
+  end_segment || return 1
+
+  [ "$evidence" -eq 1 ] || [ "$spaces" -ge 2 ] || [ "${text,,}" = space ] || [ "${text,,}" = "space." ] || return 1
+  printf '%s' "$out"
+}
+
+if spelled="$(spell)"; then
+  printf '%s' "$spelled"
+  exit 0
+fi
+
 # Whisper writes combos many ways: "Control-Shift-T.", "Ctrl+Shift+T".
 words="$(printf '%s' "$text" | tr '[:upper:]' '[:lower:]' | tr '[:punct:]\n' ' ' |
   sed -E 's/\bpage (up|down)\b/page\1/g; s/\bback space\b/backspace/g; s/\bspace bar\b/spacebar/g;
