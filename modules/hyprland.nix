@@ -312,9 +312,11 @@ in
             "fadeOut, 1, 1.5, snap"
             "fadeSwitch, 1, 2, snap"
             "border, 1, 3, snap"
-            # The cube plugin draws the workspace transition itself, so the
-            # compositor's own slide has to be off while it is enabled.
-            (if config.djh.hyprland.cube.enable then "workspaces, 0" else workspaceSlide)
+            # Always the slide. The cube plugin switches it off itself once it
+            # has loaded (and again after every config reload), so a plugin
+            # that is missing or fails to load leaves the normal transition
+            # instead of no workspace animation at all.
+            workspaceSlide
             "layers, 1, 2, snap, fade"
           ];
         };
