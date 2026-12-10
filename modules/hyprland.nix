@@ -32,7 +32,7 @@ let
 
   # The workspace slide used whenever the cube transition is off. The cube plugin
   # restores exactly this line when toggled off, so the two cannot drift apart.
-  workspaceSlide = "workspaces, 1, 15, slideshow, slide";
+  workspaceSlide = "workspaces, 1, 2.5, snap, slide";
 
   # Independent of the animations button: the cube draws its own transition, so
   # it works with regular animations on or off. State lives in the plugin and is
@@ -302,7 +302,6 @@ in
           bezier = [
             "snap, 0.16, 1, 0.3, 1"
             "pop, 0.2, 1.15, 0.3, 1"
-            "slideshow, 0.45, 0, 0.55, 1"
           ];
           animation = [
             "windowsIn, 1, 2.2, pop, popin 80%"

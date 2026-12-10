@@ -124,7 +124,7 @@ scripts and tools get their own modules.
   No hardcoded device names, no imperative workarounds.
 - Zoxide, direnv, fzf are standard parts of the shell environment.
 - Shell aliases are purposeful and documented. `hms` applies the home-manager config.
-  `rebuild` applies the full system config and commits to git.
+  `nrs` applies the full system config and commits to git.
 
 ### Audio
 
@@ -176,10 +176,10 @@ scripts and tools get their own modules.
 hms
 
 # Apply full system + home-manager (future unified flake)
-rebuild
+nrs
 ```
 
-`rebuild` is a nix derivation (not a shell script) that:
+`nrs` is a nix derivation (not a shell script) that:
 1. Runs `nixos-rebuild switch --flake .#nixos`
 2. On success, stages all changes, commits with the generation number, and pushes
 
@@ -188,7 +188,7 @@ rebuild
 ```bash
 nix flake update          # update all inputs
 hms                       # test with home-manager first
-rebuild                   # apply to full system
+nrs                       # apply to full system
 ```
 
 ### Adding a New Feature

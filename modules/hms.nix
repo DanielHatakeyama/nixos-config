@@ -175,9 +175,9 @@ in
 
       # hms only changes the user generation. /etc/nixos pins a rev of this
       # repo and re-activates that rev at every boot and rebuild, which
-      # silently reverts whatever hms applied. rebuild is the permanent path:
+      # silently reverts whatever hms applied. nrs is the permanent path:
       # it pushes the current config, moves the pin to it and rebuilds.
-      (pkgs.writeShellScriptBin "rebuild" ''
+      (pkgs.writeShellScriptBin "nrs" ''
         set -euo pipefail
 
         _hmdir="${configDir}"
@@ -185,7 +185,7 @@ in
         _git="${pkgs.git}/bin/git"
 
         if [[ "''${1:-}" == "--help" || "''${1:-}" == "-h" ]]; then
-          echo "rebuild: make the current config permanent."
+          echo "nrs: make the current config permanent."
           echo "  1. hms on main (apply, auto-commit, push)"
           echo "  2. move /etc/nixos's pin of this repo to the pushed commit"
           echo "  3. nixos-rebuild switch (asks for sudo)"
@@ -194,11 +194,11 @@ in
         fi
 
         if [[ "$($_git -C "$_hmdir" rev-parse --abbrev-ref HEAD)" != "main" ]]; then
-          echo "rebuild: $_hmdir is not on main; land your session first (hms land <name>)." >&2
+          echo "nrs: $_hmdir is not on main; land your session first (hms land <name>)." >&2
           exit 1
         fi
 
-        echo "rebuild: [1/4] hms"
+        echo "nrs: [1/4] hms"
         (cd "$_hmdir" && ${config.home.profileDirectory}/bin/hms)
 
         # The pin must point at something GitHub has, or the system could not
@@ -207,29 +207,29 @@ in
         _head=$($_git -C "$_hmdir" rev-parse HEAD)
         _remote=$(GIT_SSH_COMMAND="${pkgs.openssh}/bin/ssh" $_git -C "$_hmdir" ls-remote origin refs/heads/main | cut -f1)
         if [[ "$_head" != "$_remote" ]]; then
-          echo "rebuild: local main ($_head) is not what origin has ($_remote); push it first." >&2
+          echo "nrs: local main ($_head) is not what origin has ($_remote); push it first." >&2
           exit 1
         fi
 
-        echo "rebuild: [2/4] pin home-manager-config to ''${_head:0:8}"
+        echo "nrs: [2/4] pin home-manager-config to ''${_head:0:8}"
         sudo nix flake update home-manager-config --flake "$_sysdir"
 
-        echo "rebuild: [3/4] nixos-rebuild switch"
+        echo "nrs: [3/4] nixos-rebuild switch"
         sudo nixos-rebuild switch --flake "$_sysdir#nixos"
 
-        echo "rebuild: [4/4] commit $_sysdir"
+        echo "nrs: [4/4] commit $_sysdir"
         _sysgit=(sudo $_git -c safe.directory="$_sysdir" -C "$_sysdir")
         if [[ -n "$("''${_sysgit[@]}" status --porcelain --untracked-files=no)" ]]; then
           "''${_sysgit[@]}" add -u
           "''${_sysgit[@]}" \
             -c user.name="$($_git config user.name)" -c user.email="$($_git config user.email)" \
             commit -q -m "chore: snapshot /etc/nixos ($(date -Is)), pin home-manager-config ''${_head:0:8}"
-          echo "rebuild: committed (local only, not pushed)."
+          echo "nrs: committed (local only, not pushed)."
         else
-          echo "rebuild: nothing to commit."
+          echo "nrs: nothing to commit."
         fi
 
-        echo "rebuild: done. The system now boots into ''${_head:0:8}."
+        echo "nrs: done. The system now boots into ''${_head:0:8}."
       '')
     ];
   };
