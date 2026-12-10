@@ -374,6 +374,8 @@ in
         layerrule = [
           "blur on, match:namespace waybar"
           "ignore_alpha 0.2, match:namespace waybar"
+          "blur on, match:namespace notifications"
+          "ignore_alpha 0.3, match:namespace notifications"
         ];
 
         # Window rules for application-specific behavior
@@ -900,54 +902,95 @@ in
     };
 
     # Enable necessary services
+    # Notifications: ink glass to match the bar. Blur comes from the layerrule
+    # above; the rim colour carries the urgency (blue for normal, crimson for
+    # critical, quiet for low). Colour is limited to that and the progress bar.
     services.dunst = {
       enable = true;
       settings = {
         global = {
-          font = "FiraCode Nerd Font 11";
-          allow_markup = true;
-          format = "<b>%s</b>\\n%b";
-          sort = true;
-          indicate_hidden = true;
-          alignment = "left";
-          bounce_freq = 0;
-          show_age_threshold = 60;
-          word_wrap = true;
-          ignore_newline = false;
-          geometry = "300x5-30+20";
-          idle_threshold = 120;
-          monitor = 0;
+          # Placement: top right, just under the bar.
           follow = "mouse";
+          origin = "top-right";
+          offset = "(8, 8)";
+          width = 360;
+          height = "(0, 220)";
+          notification_limit = 5;
+          gap_size = 8;
+
+          # Shape
+          corner_radius = 14;
+          frame_width = 1;
+          padding = 12;
+          horizontal_padding = 14;
+          text_icon_padding = 12;
+          separator_height = 0;
+          transparency = 0;
+
+          # Text
+          font = "Inter 11";
+          format = "<b>%s</b>\\n%b";
+          alignment = "left";
+          vertical_alignment = "center";
+          markup = "full";
+          word_wrap = true;
+          ellipsize = "end";
+          show_age_threshold = 60;
+          indicate_hidden = true;
+          show_indicators = false;
+
+          # Icons
+          icon_position = "left";
+          min_icon_size = 36;
+          max_icon_size = 48;
+          icon_corner_radius = 10;
+          enable_recursive_icon_lookup = true;
+          # Looked up by theme name (Papirus comes from theme.nix). The iconTheme
+          # option only writes an old-style path list that dunst 1.13 ignores.
+          icon_theme = "Papirus-Dark";
+
+          # Progress bar (volume, brightness): the theme's crimson into blue.
+          progress_bar = true;
+          progress_bar_height = 6;
+          progress_bar_frame_width = 0;
+          progress_bar_corner_radius = 3;
+          highlight = "#de1f3d, #09b6fe";
+
+          # Repeats stack into one with a count instead of piling up.
+          stack_duplicates = true;
+          hide_duplicate_count = false;
+
+          # Click: left dismisses, middle runs the action, right clears all.
+          mouse_left_click = "close_current";
+          mouse_middle_click = "do_action, close_current";
+          mouse_right_click = "close_all";
+
           sticky_history = true;
           history_length = 20;
-          show_indicators = true;
-          line_height = 0;
-          separator_height = 2;
-          padding = 8;
-          horizontal_padding = 8;
-          separator_color = "frame";
-          startup_notification = false;
+          idle_threshold = 120;
           dmenu = "${pkgs.rofi}/bin/rofi -dmenu -p dunst:";
           browser = "zen-browser";
           always_run_script = true;
           title = "Dunst";
           class = "Dunst";
-          corner_radius = 8;
         };
+
         urgency_low = {
-          background = "#1e1e2e";
-          foreground = "#cdd6f4";
-          timeout = 10;
+          background = "#16122aE6";
+          foreground = "#d9d4e8";
+          frame_color = "#ffffff33";
+          timeout = 4;
         };
         urgency_normal = {
-          background = "#1e1e2e";
-          foreground = "#cdd6f4";
-          timeout = 10;
+          background = "#16122aE6";
+          foreground = "#f6f3fb";
+          frame_color = "#4ed0f966";
+          timeout = 7;
         };
         urgency_critical = {
-          background = "#1e1e2e";
-          foreground = "#f38ba8";
-          frame_color = "#f38ba8";
+          background = "#2a0c1cE6";
+          foreground = "#ffffff";
+          frame_color = "#de1f3dCC";
           timeout = 0;
         };
       };
