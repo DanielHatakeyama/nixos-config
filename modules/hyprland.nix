@@ -37,6 +37,31 @@ let
     fi
   '';
 
+  # Double left click while holding the mouse window control button toggles
+  # fullscreen, like Super+F. Hyprland has no double-click bind, so each click
+  # runs this: a second press within 400ms and a few pixels of the first counts.
+  # The distance check keeps two quick drags (grab, let go, grab again) from
+  # toggling fullscreen by accident. MOUSEWM_DRY=1 only reports the decision.
+  mousewmClick = pkgs.writeShellScript "mousewm-click" ''
+    state="''${XDG_RUNTIME_DIR:-/tmp}/mousewm-click"
+    now=$(${pkgs.coreutils}/bin/date +%s%3N)
+    pos=$(${hyprctl} cursorpos)
+    x=''${pos%%,*}
+    y=''${pos##*, }
+    if [ -r "$state" ] && read -r t px py < "$state"; then
+      dt=$((now - t))
+      dx=$((x - px)); dx=''${dx#-}
+      dy=$((y - py)); dy=''${dy#-}
+      if [ "$dt" -le 400 ] && [ $((dx + dy)) -le 8 ]; then
+        rm -f "$state"
+        if [ -n "''${MOUSEWM_DRY:-}" ]; then echo "double click"; else ${hyprctl} dispatch fullscreen 0; fi
+        exit 0
+      fi
+    fi
+    echo "$now $x $y" > "$state"
+    [ -z "''${MOUSEWM_DRY:-}" ] || echo "first click"
+  '';
+
   # The workspace slide used whenever the cube transition is off. The cube plugin
   # restores exactly this line when toggled off, so the two cannot drift apart.
   workspaceSlide = "workspaces, 1, 2.5, snap, slide";
@@ -590,6 +615,7 @@ in
         bindrilpu = , mouse:275, submap, reset
         submap = mousewm
         bindm = , mouse:272, movewindow
+        bind = , mouse:272, exec, ${mousewmClick}
         bindm = , mouse:273, resizewindow
         bind = , mouse:274, killactive
         bind = , mouse_down, workspace, e-1
@@ -791,10 +817,10 @@ in
         #window { margin: 0 10px; color: rgba(255,255,255,0.90); font-weight: 500; }
         #clock { padding: 0 14px; }
         /* Mouse window control: just a quiet icon among the other indicators. */
-        #submap { margin: 4px 1px; padding: 0 9px; border-radius: 9px; color: #5df1fc; background: rgba(93,241,252,0.14); }
+        #submap { margin: 4px 1px; padding: 0 9px; border-radius: 9px; color: #ffffff; background: rgba(255,255,255,0.16); }
         /* Voice keys: hidden until voxtype is listening or transcribing. */
         #custom-voice { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
-        #custom-voice.recording { color: #ff9cc0; background: rgba(255, 80, 140, 0.22); }
+        #custom-voice.recording { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
         #custom-voice.transcribing { color: rgba(255, 255, 255, 0.60); }
 
         #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
