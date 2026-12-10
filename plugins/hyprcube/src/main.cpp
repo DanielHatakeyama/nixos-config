@@ -2,11 +2,13 @@
 //
 // Hyprland only offers 2D slide/fade workspace animations, so this plugin does
 // the transition itself. Every normal frame the finished image is copied into a
-// snapshot texture (the "outgoing" face). When the active workspace changes, the
-// following frames copy the live image of the new workspace into a second
-// texture (the "incoming" face) and replace the frame with two faces of a cube
-// rotating about its vertical axis under a perspective projection. The stone
-// sound from the meme starts together with the rotation.
+// snapshot texture (the "outgoing" face). Hyprland repaints only what changed, so
+// after one full frame just the damaged regions are copied, which keeps the
+// snapshot whole. When the active workspace changes, the following frames copy
+// the live image of the new workspace into a second texture (the "incoming"
+// face) and replace the frame with two faces of a cube rotating about its
+// vertical axis under a perspective projection. The stone sound from the meme
+// starts together with the rotation.
 #define WLR_USE_UNSTABLE
 
 #include <sys/wait.h>
@@ -20,8 +22,7 @@
 #include <string>
 #include <unordered_map>
 
-#include <hyprland/src/Compositor.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/Workspace.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/output/Monitor.hpp>
@@ -413,9 +414,10 @@ void main() {
             fputs(g_enabled ? "on\n" : "off\n", f);
             fclose(f);
         }
+        // Nothing is captured while off, so what is held goes stale.
         if (!g_enabled)
             for (auto& [name, s] : g_state)
-                s.animating = false;
+                s.animating = s.haveSnap = false;
     }
 
     SDispatchResult dispatchToggle(std::string arg) {

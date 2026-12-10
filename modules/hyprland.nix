@@ -169,6 +169,7 @@ in
       jetbrains-mono
       nerd-fonts.jetbrains-mono
       nerd-fonts.symbols-only
+      inter
     ];
 
     # Declaratively set the cursor theme.
@@ -333,12 +334,6 @@ in
           smart_split = false;
           smart_resizing = false;
         };
-
-        # Blur the wallpaper behind the translucent waybar
-        layerrule = [
-          "blur on, match:namespace waybar"
-          "ignore_alpha 0.1, match:namespace waybar"
-        ];
 
         # Window rules for application-specific behavior
         windowrule = [
@@ -577,6 +572,9 @@ in
         # make Hyprland skip it: i = any modifiers held, l = session locked,
         # p = a window (VM, remote desktop) is inhibiting shortcuts, u = any
         # submap. Escape is the way out if the release event itself is lost.
+        # The way out of any mode, whatever it is: u makes it work inside every
+        # submap. Add new submaps freely; this already covers them.
+        bindilpu = SUPER, escape, submap, reset
         bindrilpu = , mouse:275, submap, reset
         submap = mousewm
         bindm = , mouse:272, movewindow
@@ -631,22 +629,21 @@ in
         PartOf = [ "graphical-session.target" ];
       };
       Service = {
+        # grep drops the flood of motion events before they reach the shell.
         ExecStart = pkgs.writeShellScript "mousewm-release" ''
           ${pkgs.coreutils}/bin/stdbuf -oL ${pkgs.libinput}/bin/libinput debug-events |
-            while read -r line; do
-              case "$line" in
-                *BTN_SIDE*released*)
-                  # The instance can change if the compositor restarts.
-                  sig=$(${pkgs.coreutils}/bin/ls -t "$XDG_RUNTIME_DIR/hypr" | ${pkgs.coreutils}/bin/head -n 1)
-                  export HYPRLAND_INSTANCE_SIGNATURE="$sig"
-                  if [ "$(${hyprctl} submap)" = mousewm ]; then
-                    ${hyprctl} dispatch submap reset
-                  fi
-                  ;;
-              esac
+            ${pkgs.gnugrep}/bin/grep --line-buffered 'BTN_SIDE.*released' |
+            while read -r _; do
+              # The instance can change if the compositor restarts.
+              sig=$(${pkgs.coreutils}/bin/ls -t "$XDG_RUNTIME_DIR/hypr" | ${pkgs.coreutils}/bin/head -n 1)
+              export HYPRLAND_INSTANCE_SIGNATURE="$sig"
+              if [ "$(${hyprctl} submap)" = mousewm ]; then
+                ${hyprctl} dispatch submap reset
+              fi
             done
         '';
-        Restart = "on-failure";
+        # "always": the pipeline ends successfully even if libinput dies.
+        Restart = "always";
         RestartSec = 2;
       };
       Install.WantedBy = [ "graphical-session.target" ];
@@ -665,7 +662,7 @@ in
           layer = "top";
           position = "top";
           height = 32;
-          modules-left = [ "hyprland/workspaces" "hyprland/window" ];
+          modules-left = [ "hyprland/workspaces" "hyprland/submap" "hyprland/window" ];
           modules-center = [ "clock" ];
           modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
@@ -673,6 +670,13 @@ in
             format = "{name}";
             on-click = "activate";
             sort-by-number = true;
+          };
+
+          # Shows only while a submap is active, with the way out written on it.
+          "hyprland/submap" = {
+            format = "Mouse mode   ·   Esc or click to leave";
+            on-click = "${hyprctl} dispatch submap reset";
+            tooltip = false;
           };
 
           "hyprland/window" = {
@@ -702,14 +706,14 @@ in
           };
 
           cpu = {
-            format = "<span color='#ffb482'></span> {usage}%";
+            format = "<span alpha='60%'></span> {usage}%";
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           memory = {
-            format = "<span color='#ffb482'></span> {percentage}%";
+            format = "<span alpha='60%'></span> {percentage}%";
             interval = 5;
             tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
             on-click = "${config.djh.hyprland.terminal} btop";
@@ -718,13 +722,14 @@ in
           pulseaudio = {
             format = "{icon} {volume}%";
             format-muted = " muted";
-            format-icons = [ "<span color='#ffb482'></span>" "<span color='#ffb482'></span>" "<span color='#ffb482'></span>" ];
+            format-icons = [ "<span alpha='60%'></span>" "<span alpha='60%'></span>" "<span alpha='60%'></span>" ];
             on-click = "${config.djh.hyprland.terminal} pulsemixer";
           };
 
           network = {
-            format-wifi = "<span color='#ffb482'></span> {essid}";
-            format-ethernet = "<span color='#ffb482'></span> {ifname}";
+            format-wifi = "<span alpha='60%'></span>";
+            tooltip-format-wifi = "{essid}  ({signalStrength}%)\n{ipaddr}/{cidr}";
+            format-ethernet = "<span alpha='60%'></span> {ifname}";
             format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
           };
@@ -737,9 +742,9 @@ in
           };
 
           bluetooth = {
-            format = "<span color='#ffb482'></span>";
-            format-connected = "<span color='#ffb482'></span> {device_alias}";
-            format-connected-battery = "<span color='#ffb482'></span> {device_alias} {device_battery_percentage}%";
+            format = "<span alpha='60%'></span>";
+            format-connected = "<span alpha='60%'></span> {device_alias}";
+            format-connected-battery = "<span alpha='60%'></span> {device_alias} {device_battery_percentage}%";
             tooltip-format = "{controller_alias}\t{controller_address}\n\n{num_connections} connected";
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
@@ -755,104 +760,107 @@ in
       };
       style = ''
         * {
-          font-family: "JetBrains Mono", "Symbols Nerd Font", monospace;
+          font-family: "Inter", "Symbols Nerd Font", sans-serif;
           font-size: 13px;
+          font-weight: 500;
           min-height: 0;
           border: none;
           border-radius: 0;
+          box-shadow: none;
         }
 
-        /* Colours sampled from wallpapers/landscape.png: night navy, dusk plum,
-           coral and sunset orange, with the teal of the painted streak. A
-           static tint sits over two sets of 60 degree stripes. Each
-           set moves by exactly one horizontal period (period * 2 = 480px
-           and 320px), so the loop has no visible seam. */
-        @keyframes curtain {
-          from { background-position: 0px 0px, -480px 0px, 0px 0px; }
-          to { background-position: 0px 0px, 0px 0px, -320px 0px; }
-        }
-
+        /* Barely there: a night-navy fade, just enough that white text reads
+           over the bright parts of the wallpaper. Nothing animates (an animated
+           background kept a CPU core partly busy). Colour is reserved for
+           things that want attention. */
         window#waybar {
-          background-color: transparent;
-          background-image:
-            linear-gradient(180deg,
-              rgba(20, 22, 46, 0.45), rgba(20, 22, 46, 0.38) 55%,
-              rgba(20, 22, 46, 0.48)),
-            repeating-linear-gradient(150deg,
-              rgba(29, 33, 64, 0.55) 0px, rgba(52, 62, 112, 0.55) 60px,
-              rgba(102, 50, 98, 0.55) 100px, rgba(180, 70, 100, 0.55) 135px,
-              rgba(106, 44, 86, 0.55) 165px, rgba(44, 52, 100, 0.55) 192px,
-              rgba(38, 62, 104, 0.55) 208px,
-              rgba(29, 33, 64, 0.55) 240px),
-            repeating-linear-gradient(150deg,
-              rgba(240, 138, 75, 0) 0px, rgba(240, 138, 75, 0) 42px,
-              rgba(240, 138, 75, 0.50) 45px, rgba(232, 104, 90, 0.30) 68px,
-              rgba(232, 104, 90, 0) 71px, rgba(232, 104, 90, 0) 83px,
-              rgba(63, 182, 216, 0.32) 86px, rgba(63, 182, 216, 0.22) 97px,
-              rgba(63, 182, 216, 0) 100px, rgba(240, 138, 75, 0) 160px);
-          background-size: 100% 100%, 3000px 100%, 3000px 100%;
-          background-repeat: no-repeat;
-          border-bottom: 2px solid rgba(240, 138, 75, 0.45);
-          animation: curtain 12s linear infinite;
-          color: #ffffff;
-          text-shadow: 0 1px 2px #000000, 0 0 4px #000000;
+          background: linear-gradient(180deg, rgba(10, 12, 26, 0.58), rgba(10, 12, 26, 0.18));
+          color: rgba(255, 255, 255, 0.92);
+          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
         }
 
         #workspaces {
-          margin-left: 8px;
+          margin-left: 10px;
         }
 
         #workspaces button {
-          padding: 0 10px;
-          color: #b9b3cc;
+          margin: 5px 2px;
+          padding: 0 9px;
+          border-radius: 999px;
+          color: rgba(255, 255, 255, 0.55);
           background: transparent;
-          border-bottom: 2px solid transparent;
         }
 
         #workspaces button:hover {
-          color: #ffb482;
-          background: transparent;
-          box-shadow: none;
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.10);
           text-shadow: none;
         }
 
         #workspaces button.active {
           color: #ffffff;
-          border-bottom-color: #ffb482;
+          background: rgba(255, 255, 255, 0.18);
         }
 
         #workspaces button.urgent {
-          color: #ff6f61;
-          border-bottom-color: #ff6f61;
+          color: #ffffff;
+          background: rgba(255, 111, 97, 0.55);
+        }
+
+        /* Only visible while a mode is active, so it should not be missable. */
+        #submap {
+          margin: 5px 0 5px 10px;
+          padding: 0 12px;
+          border-radius: 999px;
+          background: #ff6f61;
+          color: #ffffff;
+          font-weight: 700;
+          text-shadow: none;
         }
 
         #window {
-          margin-left: 16px;
-          color: #f2dfe0;
+          margin-left: 14px;
+          color: rgba(255, 255, 255, 0.62);
         }
 
         #clock {
-          font-weight: bold;
+          font-weight: 600;
         }
 
         #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
-          padding: 0 10px;
+          padding: 0 9px;
         }
 
         #tray {
-          margin-right: 8px;
+          margin-right: 10px;
         }
 
-        #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
-          color: #ff6f61;
+        /* Switches: bright when on, faded when off. */
+        #custom-wallpaper, #custom-animations, #custom-cube {
+          color: rgba(255, 255, 255, 0.38);
         }
 
         #custom-wallpaper.on, #custom-animations.on, #custom-cube.on {
-          color: #ffb482;
+          color: #ffffff;
+        }
+
+        #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
+          color: #ff8a7a;
         }
 
         #battery.charging {
-          color: #ffb482;
+          color: #a8e6c1;
+        }
+
+        tooltip {
+          background: rgba(16, 18, 32, 0.95);
+          border: 1px solid rgba(255, 255, 255, 0.10);
+          border-radius: 10px;
+        }
+
+        tooltip label {
+          color: #eef0f8;
+          text-shadow: none;
         }
       '';
     };

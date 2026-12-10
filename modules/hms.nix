@@ -186,10 +186,11 @@ in
 
         if [[ "''${1:-}" == "--help" || "''${1:-}" == "-h" ]]; then
           echo "nrs: make the current config permanent."
-          echo "  1. hms on main (apply, auto-commit, push)"
-          echo "  2. move /etc/nixos's pin of this repo to the pushed commit"
-          echo "  3. nixos-rebuild switch (asks for sudo)"
-          echo "  4. commit the /etc/nixos changes"
+          echo "  1. build the whole system with this config, changing nothing"
+          echo "  2. hms on main (apply, auto-commit, push)"
+          echo "  3. move /etc/nixos's pin of this repo to the pushed commit"
+          echo "  4. nixos-rebuild switch (asks for sudo)"
+          echo "  5. commit the /etc/nixos changes"
           exit 0
         fi
 
@@ -198,8 +199,23 @@ in
           exit 1
         fi
 
-        echo "nrs: [1/4] hms"
+        # The system builds this config differently from hms (its own nixpkgs,
+        # no flake special args), so hms succeeding does not mean it will build.
+        # Find out before anything is applied, committed or pinned.
+        echo "nrs: [1/5] test-building the system"
+        nix build --no-link --no-write-lock-file \
+          --override-input home-manager-config "path:$_hmdir" \
+          "path:$_sysdir#nixosConfigurations.nixos.config.system.build.toplevel"
+
+        echo "nrs: [2/5] hms"
         (cd "$_hmdir" && ${config.home.profileDirectory}/bin/hms)
+
+        # The auto-commit refuses files that look like secrets. Pinning then
+        # would quietly boot into the previous config.
+        if [[ -n "$($_git -C "$_hmdir" status --porcelain)" ]]; then
+          echo "nrs: $_hmdir still has uncommitted changes; commit them first." >&2
+          exit 1
+        fi
 
         # The pin must point at something GitHub has, or the system could not
         # fetch it. The auto-commit pushes after a switch, so this normally
@@ -211,13 +227,13 @@ in
           exit 1
         fi
 
-        echo "nrs: [2/4] pin home-manager-config to ''${_head:0:8}"
+        echo "nrs: [3/5] pin home-manager-config to ''${_head:0:8}"
         sudo nix flake update home-manager-config --flake "$_sysdir"
 
-        echo "nrs: [3/4] nixos-rebuild switch"
+        echo "nrs: [4/5] nixos-rebuild switch"
         sudo nixos-rebuild switch --flake "$_sysdir#nixos"
 
-        echo "nrs: [4/4] commit $_sysdir"
+        echo "nrs: [5/5] commit $_sysdir"
         _sysgit=(sudo $_git -c safe.directory="$_sysdir" -C "$_sysdir")
         if [[ -n "$("''${_sysgit[@]}" status --porcelain --untracked-files=no)" ]]; then
           "''${_sysgit[@]}" add -u
