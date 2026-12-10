@@ -347,6 +347,10 @@ in
             # Same curve and speed as windowsMove, so the bar and the windows
             # filling its space travel together.
             "layers, 1, 2.2, snap, fade"
+            # Unset, a layer fade falls back to the global 800ms, which left the bar
+            # faint long after it had slid into place.
+            "fadeLayersIn, 1, 1, snap"
+            "fadeLayersOut, 1, 1.5, snap"
           ];
         };
 
