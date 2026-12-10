@@ -1,8 +1,15 @@
-{ config, lib, pkgs, hyprlandPkgs ? pkgs, ... }:
+args@{ config, lib, pkgs, ... }:
 
 with lib;
 
 let
+  # The nixpkgs the cube plugin is built from: it must yield the same Hyprland as
+  # the running one. Standalone (hms) passes the pinned set as a special arg. The
+  # NixOS module build passes none, and there pkgs is the system's own, which is
+  # exactly right. A `? pkgs` default in the header would not work: the module
+  # system looks the argument up regardless and fails.
+  hyprlandPkgs = args.hyprlandPkgs or pkgs;
+
   # Nix-managed so the bindl entries below reference a store path, not a
   # hardcoded ~/.config/home-manager/... location that breaks if this repo
   # isn't checked out at exactly that path.
