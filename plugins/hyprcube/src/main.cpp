@@ -58,8 +58,9 @@ namespace {
         SP<CGLFramebuffer> incoming;
         Vector2D           size;
         uint32_t           format     = 0;
-        bool               haveSnap   = false;
-        bool               animating  = false;
+        bool               haveSnap     = false; // outgoing holds a complete, current image
+        bool               haveIncoming = false; // incoming holds a complete image of the new workspace
+        bool               animating    = false;
         float              direction  = 1.F; // +1: new workspace enters from the right
         Clock::time_point  start;
         WORKSPACEID        lastWs = WORKSPACE_INVALID;
@@ -166,22 +167,45 @@ void main() {
         s.incoming = makeShared<CGLFramebuffer>("hyprcube-incoming");
         s.outgoing->alloc(fb->m_size.x, fb->m_size.y, fb->m_drmFormat);
         s.incoming->alloc(fb->m_size.x, fb->m_size.y, fb->m_drmFormat);
-        s.size     = fb->m_size;
-        s.format   = fb->m_drmFormat;
-        s.haveSnap = false;
+        s.size         = fb->m_size;
+        s.format       = fb->m_drmFormat;
+        s.haveSnap     = false;
+        s.haveIncoming = false;
+    }
+
+    // Hyprland only repaints the damaged part of a frame, so the rest of the
+    // buffer it renders into is whatever was there before, not necessarily the
+    // image on screen. A copy is only trustworthy where the frame was repainted.
+    bool fullyDamaged(const Vector2D& size) {
+        CRegion rest = CRegion(CBox{0, 0, size.x, size.y});
+        rest.subtract(g_pHyprRenderer->m_renderData.damage);
+        return rest.empty();
     }
 
     // Copies the image being rendered into one of the plugin's framebuffers.
-    void copyCurrentTo(const SP<CGLFramebuffer>& dst, const SP<Render::IFramebuffer>& cur) {
+    // With `onlyDamaged` just the repainted regions are copied, so an image
+    // that was complete once stays complete as small changes arrive.
+    void copyCurrentTo(const SP<CGLFramebuffer>& dst, const SP<Render::IFramebuffer>& cur, bool onlyDamaged = false) {
         const auto SRC = dynamic_cast<CGLFramebuffer*>(cur.get());
         if (!SRC)
             return;
 
         const GLint W = cur->m_size.x, H = cur->m_size.y;
-        g_pHyprOpenGL->scissor(nullptr);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, SRC->getFBID());
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst->getFBID());
-        glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        if (onlyDamaged) {
+            // The scissor does the clipping, and Hyprland's own scissor helper
+            // takes care of the monitor's orientation.
+            for (const auto& r : g_pHyprRenderer->m_renderData.damage.getRects()) {
+                pixman_box32 box = r;
+                g_pHyprOpenGL->scissor(&box);
+                glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            }
+            g_pHyprOpenGL->scissor(nullptr);
+        } else {
+            g_pHyprOpenGL->scissor(nullptr);
+            glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, SRC->getFBID());
     }
 
@@ -241,6 +265,8 @@ void main() {
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
+    void requestFrame(const std::string& name);
+
     class CSnapshotElement : public IPassElement {
       public:
         std::vector<UP<IPassElement>> draw() override {
@@ -251,8 +277,13 @@ void main() {
 
             auto& s = g_state[MON->m_name];
             ensureBuffers(s, CUR);
-            copyCurrentTo(s.outgoing, CUR);
-            s.haveSnap = true;
+            if (fullyDamaged(MON->m_transformedSize)) {
+                copyCurrentTo(s.outgoing, CUR);
+                s.haveSnap = true;
+            } else if (s.haveSnap)
+                copyCurrentTo(s.outgoing, CUR, true);
+            else
+                requestFrame(MON->m_name); // no complete image yet: ask for a full repaint
             return {};
         }
         bool                needsLiveBlur() override { return false; }
@@ -279,8 +310,14 @@ void main() {
             if (!s.haveSnap)
                 return {};
 
-            // The frame as Hyprland rendered it is the new workspace, live.
-            copyCurrentTo(s.incoming, CUR);
+            // The frame as Hyprland rendered it is the new workspace, live. Only
+            // a fully repainted frame is the whole workspace; until one arrives
+            // the cube keeps showing the outgoing face flat, which is exactly
+            // what was on screen.
+            if (fullyDamaged(MON->m_transformedSize)) {
+                copyCurrentTo(s.incoming, CUR);
+                s.haveIncoming = true;
+            }
 
             GLint prevProgram = 0, prevVAO = 0, prevArrayBuf = 0, prevTex = 0, prevActive = 0;
             GLint prevViewport[4];
@@ -304,12 +341,14 @@ void main() {
             glUseProgram(g_gl.program);
             glBindVertexArray(g_gl.vao);
 
-            const float ANGLE = m_progress * float(M_PI) / 2.F;
+            const float PROGRESS = s.haveIncoming ? m_progress : 0.F;
+            const float ANGLE    = PROGRESS * float(M_PI) / 2.F;
             // The face turning away darkens, the one coming into view brightens.
-            const float OUTSHADE = 1.F - 0.55F * m_progress;
-            const float INSHADE  = 0.45F + 0.55F * m_progress;
+            const float OUTSHADE = 1.F - 0.55F * PROGRESS;
+            const float INSHADE  = 0.45F + 0.55F * PROGRESS;
             drawFace(false, ANGLE, s.direction, W, H, s.outgoing->getTexture()->m_texID, OUTSHADE);
-            drawFace(true, ANGLE, s.direction, W, H, s.incoming->getTexture()->m_texID, INSHADE);
+            if (s.haveIncoming)
+                drawFace(true, ANGLE, s.direction, W, H, s.incoming->getTexture()->m_texID, INSHADE);
 
             glBindTexture(GL_TEXTURE_2D, prevTex);
             glActiveTexture(prevActive);
@@ -401,9 +440,14 @@ void main() {
 
         auto& s = g_state[MON->m_name];
         if (g_enabled && s.lastWs != WORKSPACE_INVALID && s.lastWs != ws->m_id && s.haveSnap) {
-            s.direction = ws->m_id > s.lastWs ? 1.F : -1.F;
-            s.animating = true;
-            s.start     = Clock::now();
+            // Switching again mid-rotation: the workspace being turned towards
+            // is what was last on screen, so it becomes the outgoing face.
+            if (s.animating && s.haveIncoming)
+                std::swap(s.outgoing, s.incoming);
+            s.direction    = ws->m_id > s.lastWs ? 1.F : -1.F;
+            s.animating    = true;
+            s.haveIncoming = false;
+            s.start        = Clock::now();
             playSound();
             requestFrame(MON->m_name);
         }
@@ -426,7 +470,11 @@ void main() {
                 requestFrame(MON->m_name);
                 return;
             }
+            // The old image is of the workspace that was left. Take a new one
+            // from a full repaint of this one.
             s.animating = false;
+            s.haveSnap  = false;
+            requestFrame(MON->m_name);
         }
 
         g_pHyprRenderer->m_renderPass.add(makeUnique<CSnapshotElement>());
@@ -457,5 +505,9 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_enabled = false;
     applyState();
     unlink(stateFile().c_str());
+    // The renderer keeps the last frame's pass elements until the next frame
+    // begins. Ours must be destroyed now, while their code is still mapped:
+    // left in place, the compositor segfaults on the first frame after unload.
+    g_pHyprRenderer->m_renderPass.clear();
     g_state.clear();
 }

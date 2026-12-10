@@ -20,7 +20,10 @@ hyprlandPlugins.mkHyprlandPlugin {
     (lib.cmakeFeature "CUBE_DEPTH" (toString depth))
     (lib.cmakeFeature "CUBE_PLAYER" "${pipewire}/bin/pw-play")
     (lib.cmakeFeature "CUBE_SOUND" "${stoneSound}")
-    (lib.cmakeFeature "CUBE_FALLBACK_ANIMATION" fallbackAnimation)
+    # No spaces: cmakeFlags is split on whitespace, which used to cut this
+    # value off after its first comma and left the fallback an invalid keyword.
+    # Hyprland ignores whitespace around the commas.
+    (lib.cmakeFeature "CUBE_FALLBACK_ANIMATION" (lib.replaceStrings [ " " ] [ "" ] fallbackAnimation))
   ];
 
   meta = {

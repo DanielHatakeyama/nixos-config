@@ -612,6 +612,40 @@ in
       };
     };
 
+    # Safety net for the mousewm submap. The back side button enters it and
+    # its release leaves it, but Hyprland can lose that release (it never
+    # reaches the bind), which strands the session in mouse mode. This reads
+    # the button state from the kernel's input events instead, so it sees every
+    # release whatever Hyprland did with it, and leaves the submap if it is
+    # still active. Reading events does not grab the device.
+    systemd.user.services.mousewm-release = {
+      Unit = {
+        Description = "Leave the mousewm submap when the side button is released";
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
+      };
+      Service = {
+        ExecStart = pkgs.writeShellScript "mousewm-release" ''
+          ${pkgs.coreutils}/bin/stdbuf -oL ${pkgs.libinput}/bin/libinput debug-events |
+            while read -r line; do
+              case "$line" in
+                *BTN_SIDE*released*)
+                  # The instance can change if the compositor restarts.
+                  sig=$(${pkgs.coreutils}/bin/ls -t "$XDG_RUNTIME_DIR/hypr" | ${pkgs.coreutils}/bin/head -n 1)
+                  export HYPRLAND_INSTANCE_SIGNATURE="$sig"
+                  if [ "$(${hyprctl} submap)" = mousewm ]; then
+                    ${hyprctl} dispatch submap reset
+                  fi
+                  ;;
+              esac
+            done
+        '';
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
+
     # Configure supporting applications
     programs.waybar = {
       enable = true;
@@ -656,7 +690,7 @@ in
           "custom/cube" = {
             exec = "${cubeStatus}";
             return-type = "json";
-            interval = "once";
+            interval = 2; # the plugin loads after waybar starts, so poll as well as taking the signal
             signal = 10;
             on-click = "${cubeToggle}";
           };
