@@ -445,6 +445,17 @@ in
       };
     });
 
+    # Bar indicator for the voice keys (placed and styled in hyprland.nix).
+    # Empty text hides the module, so it only shows while in use.
+    programs.waybar.settings.mainBar."custom/voice" = {
+      exec = "${voxtype} status --follow --format json";
+      return-type = "json";
+      format = "{icon}";
+      format-icons = { idle = ""; recording = "󰍬"; transcribing = "󰔟"; };
+      tooltip = false;
+      restart-interval = 2;
+    };
+
     systemd.user.services.voxtype = {
       Unit = {
         Description = "voxtype push-to-talk dictation daemon";

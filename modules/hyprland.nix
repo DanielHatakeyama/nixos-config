@@ -37,6 +37,21 @@ let
     fi
   '';
 
+  # Show or hide the bar by closing and reopening it. Waybar's own hide (SIGUSR1)
+  # only turns the surface invisible, which Hyprland cannot animate. Closing it
+  # lets Hyprland slide it with the windows when animations are on, and drop it
+  # instantly when they are off. reset-failed: quick repeated toggles would
+  # otherwise hit systemd's start limit and leave no bar at all.
+  barToggle = pkgs.writeShellScript "bar-toggle" ''
+    systemctl=${pkgs.systemd}/bin/systemctl
+    if $systemctl --user is-active --quiet waybar; then
+      $systemctl --user stop waybar
+    else
+      $systemctl --user reset-failed waybar 2>/dev/null
+      $systemctl --user start waybar
+    fi
+  '';
+
   # The workspace slide used whenever the cube transition is off. The cube plugin
   # restores exactly this line when toggled off, so the two cannot drift apart.
   workspaceSlide = "workspaces, 1, 2.5, snap, slide";
@@ -48,6 +63,11 @@ let
 
   cubeToggle = pkgs.writeShellScript "cube-toggle" ''
     ${hyprctl} dispatch hyprcube:toggle
+    # The loaded plugin may be older than this config (it is only swapped at
+    # login), so restore the slide from here rather than trusting its copy.
+    if [ "$(cat "${cubeState}" 2>/dev/null)" = off ]; then
+      ${hyprctl} keyword animation "${workspaceSlide}"
+    fi
     ${pkgs.procps}/bin/pkill -RTMIN+10 waybar
   '';
 
@@ -324,7 +344,9 @@ in
             # that is missing or fails to load leaves the normal transition
             # instead of no workspace animation at all.
             workspaceSlide
-            "layers, 1, 2, snap, fade"
+            # Same curve and speed as windowsMove, so the bar and the windows
+            # filling its space travel together.
+            "layers, 1, 2.2, snap, fade"
           ];
         };
 
@@ -334,6 +356,14 @@ in
           smart_split = false;
           smart_resizing = false;
         };
+
+        # Frosts the wallpaper behind the translucent waybar islands. The gaps
+        # between them stay clear (ignore_alpha).
+        layerrule = [
+          "blur on, match:namespace waybar"
+          "ignore_alpha 0.2, match:namespace waybar"
+          "animation slide top, match:namespace waybar"
+        ];
 
         # Window rules for application-specific behavior
         windowrule = [
@@ -515,7 +545,7 @@ in
           "SUPER, Delete, exec, wlogout"
 
           # Toggle waybar visibility
-          "SUPER_SHIFT, f, exec, pkill -SIGUSR1 waybar"
+          "SUPER_SHIFT, f, exec, ${barToggle}"
         ];
 
         # Mouse bindings
@@ -661,10 +691,13 @@ in
         mainBar = {
           layer = "top";
           position = "top";
-          height = 32;
-          modules-left = [ "hyprland/workspaces" "hyprland/submap" "hyprland/window" ];
+          height = 36;
+          margin-top = 6;
+          margin-left = 10;
+          margin-right = 10;
+          modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -672,9 +705,9 @@ in
             sort-by-number = true;
           };
 
-          # Shows only while a submap is active, with the way out written on it.
+          # Shows only while a submap is active. Click it (or Esc) to leave.
           "hyprland/submap" = {
-            format = "Mouse mode   ·   Esc or click to leave";
+            format = "󰆾"; # mouse window control
             on-click = "${hyprctl} dispatch submap reset";
             tooltip = false;
           };
@@ -685,7 +718,7 @@ in
           };
 
           clock = {
-            format = "{:%a %b %d  %H:%M}";
+            format = "{:%a %b %d   ·   %H:%M}";
             tooltip-format = "{:%Y-%m-%d | %H:%M:%S}";
           };
 
@@ -706,14 +739,14 @@ in
           };
 
           cpu = {
-            format = "<span alpha='60%'></span> {usage}%";
+            format = " {usage}%";
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
           };
 
           memory = {
-            format = "<span alpha='60%'></span> {percentage}%";
+            format = " {percentage}%";
             interval = 5;
             tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
             on-click = "${config.djh.hyprland.terminal} btop";
@@ -722,14 +755,14 @@ in
           pulseaudio = {
             format = "{icon} {volume}%";
             format-muted = " muted";
-            format-icons = [ "<span alpha='60%'></span>" "<span alpha='60%'></span>" "<span alpha='60%'></span>" ];
+            format-icons = [ "" "" "" ];
             on-click = "${config.djh.hyprland.terminal} pulsemixer";
           };
 
           network = {
-            format-wifi = "<span alpha='60%'></span>";
+            format-wifi = "";
             tooltip-format-wifi = "{essid}  ({signalStrength}%)\n{ipaddr}/{cidr}";
-            format-ethernet = "<span alpha='60%'></span> {ifname}";
+            format-ethernet = " {ifname}";
             format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
           };
@@ -742,9 +775,9 @@ in
           };
 
           bluetooth = {
-            format = "<span alpha='60%'></span>";
-            format-connected = "<span alpha='60%'></span> {device_alias}";
-            format-connected-battery = "<span alpha='60%'></span> {device_alias} {device_battery_percentage}%";
+            format = "";
+            format-connected = " {device_alias}";
+            format-connected-battery = " {device_alias} {device_battery_percentage}%";
             tooltip-format = "{controller_alias}\t{controller_address}\n\n{num_connections} connected";
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
@@ -759,109 +792,34 @@ in
         };
       };
       style = ''
-        * {
-          font-family: "Inter", "Symbols Nerd Font", sans-serif;
-          font-size: 13px;
-          font-weight: 500;
-          min-height: 0;
-          border: none;
-          border-radius: 0;
-          box-shadow: none;
-        }
+        /* Sampled from the reference: crimson hair #a40132 / #d3214c with its magenta
+           edge #aa1091, royal navy #1f3baa, electric blue #09b6fe, cyan aura #5df1fc.
+           Every island carries the whole blend; icons stay white. */
+        * { font-family: "Inter", "Symbols Nerd Font", sans-serif; font-size: 13px; font-weight: 600; min-height: 0; border: none; border-radius: 0; box-shadow: none; text-shadow: none; }
+        window#waybar { background: transparent; color: #ffffff; }
+        .modules-left, .modules-center, .modules-right { border-radius: 14px; padding: 0 6px; text-shadow: 0 1px 2px rgba(20,0,24,0.65); }
+        tooltip { background: rgba(30,8,36,0.97); border: 1px solid rgba(93,241,252,0.45); border-radius: 12px; }
+        tooltip label { color: #ffffff; }
+        #workspaces button, #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #clock { transition: background-color 180ms ease, color 180ms ease, padding 180ms ease, box-shadow 180ms ease; }
+        #workspaces button { margin: 5px 2px; padding: 0 9px; border-radius: 9px; color: rgba(255,255,255,0.66); }
+        #workspaces button:hover { background: rgba(255,255,255,0.18); color: #ffffff; }
+        #window { margin: 0 10px; color: rgba(255,255,255,0.90); font-weight: 500; }
+        #clock { padding: 0 14px; }
+        /* Mouse window control: just a quiet icon among the other indicators. */
+        #submap { margin: 4px 1px; padding: 0 9px; border-radius: 9px; color: #5df1fc; background: rgba(93,241,252,0.14); }
+        /* Voice keys: hidden until voxtype is listening or transcribing. */
+        #custom-voice { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-voice.recording { color: #ff9cc0; background: rgba(255, 80, 140, 0.22); }
+        #custom-voice.transcribing { color: rgba(255, 255, 255, 0.60); }
 
-        /* Barely there: a night-navy fade, just enough that white text reads
-           over the bright parts of the wallpaper. Nothing animates (an animated
-           background kept a CPU core partly busy). Colour is reserved for
-           things that want attention. */
-        window#waybar {
-          background: linear-gradient(180deg, rgba(10, 12, 26, 0.58), rgba(10, 12, 26, 0.18));
-          color: rgba(255, 255, 255, 0.92);
-          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-        }
-
-        #workspaces {
-          margin-left: 10px;
-        }
-
-        #workspaces button {
-          margin: 5px 2px;
-          padding: 0 9px;
-          border-radius: 999px;
-          color: rgba(255, 255, 255, 0.55);
-          background: transparent;
-        }
-
-        #workspaces button:hover {
-          color: #ffffff;
-          background: rgba(255, 255, 255, 0.10);
-          text-shadow: none;
-        }
-
-        #workspaces button.active {
-          color: #ffffff;
-          background: rgba(255, 255, 255, 0.18);
-        }
-
-        #workspaces button.urgent {
-          color: #ffffff;
-          background: rgba(255, 111, 97, 0.55);
-        }
-
-        /* Only visible while a mode is active, so it should not be missable. */
-        #submap {
-          margin: 5px 0 5px 10px;
-          padding: 0 12px;
-          border-radius: 999px;
-          background: #ff6f61;
-          color: #ffffff;
-          font-weight: 700;
-          text-shadow: none;
-        }
-
-        #window {
-          margin-left: 14px;
-          color: rgba(255, 255, 255, 0.62);
-        }
-
-        #clock {
-          font-weight: 600;
-        }
-
-        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #tray {
-          padding: 0 9px;
-        }
-
-        #tray {
-          margin-right: 10px;
-        }
-
-        /* Switches: bright when on, faded when off. */
-        #custom-wallpaper, #custom-animations, #custom-cube {
-          color: rgba(255, 255, 255, 0.38);
-        }
-
-        #custom-wallpaper.on, #custom-animations.on, #custom-cube.on {
-          color: #ffffff;
-        }
-
-        #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) {
-          color: #ff8a7a;
-        }
-
-        #battery.charging {
-          color: #a8e6c1;
-        }
-
-        tooltip {
-          background: rgba(16, 18, 32, 0.95);
-          border: 1px solid rgba(255, 255, 255, 0.10);
-          border-radius: 10px;
-        }
-
-        tooltip label {
-          color: #eef0f8;
-          text-shadow: none;
-        }
+        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-wallpaper, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
+        #custom-wallpaper.on, #custom-animations.on, #custom-cube.on { color: #ffffff; }
+        #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); }
+        #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) { color: #ffd54a; }
+        #tray { padding: 0 8px; }
+        .modules-left, .modules-center, .modules-right { background: linear-gradient(100deg, rgba(112,2,40,0.82), rgba(72,10,84,0.72) 45%, rgba(20,36,112,0.74) 70%, rgba(6,86,150,0.82)); border: 1px solid rgba(93,241,252,0.34); box-shadow: inset 0 -2px 0 rgba(9,182,254,0.55), inset 0 1px 0 rgba(255,80,130,0.40); }
+        #workspaces button.active { background: linear-gradient(135deg, #d3214c, #aa1091 50%, #09b6fe); color: #ffffff; padding: 0 16px; }
       '';
     };
 
