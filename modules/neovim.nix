@@ -36,6 +36,10 @@ with lib;
 
     # Configure neovim through home-manager
     programs.neovim = {
+      # Kept as they were: the defaults flip to false in newer Home Manager. Nothing
+      # here installs a plugin that needs either, so dropping them later is safe.
+      withPython3 = true;
+      withRuby = true;
       enable = true;
       defaultEditor = true;
       viAlias = true;
@@ -446,7 +450,7 @@ with lib;
     '';
 
     # Create a desktop entry for GUI neovim clients
-    xdg.desktopEntries.nvim = mkIf pkgs.stdenv.isLinux {
+    xdg.desktopEntries.nvim = mkIf pkgs.stdenv.hostPlatform.isLinux {
       name = "Neovim";
       comment = "Edit text files";
       exec = "nvim %F";

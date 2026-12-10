@@ -18,7 +18,7 @@ in
       # Loaded into every session (including the voice-started ones), so it
       # holds only stable facts. Procedures that get repeated belong in
       # skills or scripts, and facts learned over time in auto memory.
-      memory.text = ''
+      context = ''
         # About this system
 
         - NixOS (flakes) on a Lenovo Yoga laptop with an Intel iGPU, running Hyprland on Wayland. Everything is declarative: if a change is not in the Nix config it does not persist.

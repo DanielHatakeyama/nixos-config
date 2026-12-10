@@ -64,6 +64,11 @@ with lib;
       " While in ignore mode, Ctrl-Delete returns you to normal
       bind --mode=ignore <C-Delete> mode normal
 
+      " Ctrl-V passes the next key to the page. The default counts one event, but a
+      " key release counts too, so letting go of Ctrl before V used up the pass-through
+      " and the key you wanted went to Tridactyl. Two events absorbs that stray release.
+      bind <C-v> nmode ignore 2 mode normal
+
       " Allow ':' to open the command line even when in ignore mode
       bind --mode=ignore : fillcmdline_notrail
 

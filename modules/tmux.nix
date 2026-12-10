@@ -125,7 +125,7 @@ with lib;
     };
 
     # Create a desktop entry for tmux (useful for launching from application menu)
-    xdg.desktopEntries.tmux = mkIf pkgs.stdenv.isLinux {
+    xdg.desktopEntries.tmux = mkIf pkgs.stdenv.hostPlatform.isLinux {
       name = "Tmux";
       comment = "Terminal multiplexer";
       exec = "${pkgs.kitty}/bin/kitty tmux";

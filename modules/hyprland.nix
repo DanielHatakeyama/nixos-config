@@ -62,6 +62,193 @@ let
     [ -z "''${MOUSEWM_DRY:-}" ] || echo "first click"
   '';
 
+  # Waybar click popups: small floating windows that slide down from the bar,
+  # right-aligned under it, instead of a tiled terminal. Clicking the item again
+  # closes the popup. `class` is a regex shared by the window rule and the
+  # open/closed check; w and h are in pixels.
+  # wifitui: the theme's own palette in place of its default amber, and line
+  # icons from the Nerd Font instead of emoji. Signal strength runs from cyan
+  # (strong) to crimson (weak). Pairs are [light terminal, dark terminal].
+  wifiTheme = pkgs.writeText "wifitui-theme.toml" ''
+    Primary = ["#ff5f7e", "#ff5f7e"]
+    Subtle = ["#8f89a8", "#9c97b4"]
+    Success = ["#5fd6a0", "#7be0a8"]
+    Error = ["#ff7a6a", "#ff8a7a"]
+    Normal = ["#f1eefa", "#f1eefa"]
+    Disabled = ["#5b5675", "#5b5675"]
+    Border = ["#3f8fb5", "#3f8fb5"]
+    SignalHigh = ["#4ed0f9", "#4ed0f9"]
+    SignalLow = ["#de1f3d", "#de1f3d"]
+    Saved = ["#6aa8ff", "#6aa8ff"]
+    TitleIcon = "󰖩 "
+    NetworkSecureIcon = "󰌾 "
+    NetworkOpenIcon = "󰌿 "
+    NetworkUnknownIcon = "󰘥 "
+    NetworkSavedIcon = "󰆓 "
+    AccessPointIcon = "󰀃"
+  '';
+
+  # bluetui takes its colours from the terminal, so it already matches. Esc
+  # closes it like the other popups (it only quits on q otherwise).
+  bluetuiConfig = pkgs.writeText "bluetui-config.toml" ''
+    esc_quit = true
+  '';
+
+  # nmtui draws with its own bright blue palette. This keeps it on the terminal's
+  # own (translucent) background with cyan edges and a crimson selection.
+  newtColors = concatStringsSep ";" [
+    "root=white,default"
+    "window=white,default"
+    "border=cyan,default"
+    "title=white,default"
+    "button=black,cyan"
+    "actbutton=white,red"
+    "compactbutton=white,default"
+    "checkbox=white,default"
+    "actcheckbox=white,red"
+    "entry=white,default"
+    "disentry=gray,default"
+    "label=white,default"
+    "listbox=white,default"
+    "actlistbox=white,red"
+    "sellistbox=white,red"
+    "actsellistbox=white,red"
+    "textbox=white,default"
+    "acttextbox=white,red"
+    "helpline=gray,default"
+    "roottext=white,default"
+    "emptyscale=,gray"
+    "fullscale=,cyan"
+    "shadow=,default"
+  ];
+
+  kitty = "${pkgs.kitty}/bin/kitty";
+  popupKitty = class: size: "${kitty} --class ${class} -o confirm_os_window_close=0 -o window_padding_width=14 -o font_size=${size}";
+  popups = {
+    btop = {
+      class = "popup-btop";
+      w = 900;
+      h = 580;
+      launch = "${popupKitty "popup-btop" "11"} ${config.programs.btop.package}/bin/btop";
+    };
+    mixer = {
+      class = "popup-mixer";
+      w = 720;
+      h = 460;
+      launch = "${popupKitty "popup-mixer" "12"} ${pkgs.pulsemixer}/bin/pulsemixer";
+    };
+    wifi = {
+      class = "popup-wifi";
+      w = 780;
+      h = 520;
+      launch = "${popupKitty "popup-wifi" "12"} ${pkgs.wifitui}/bin/wifitui --theme=${wifiTheme}";
+    };
+    network = {
+      class = "popup-network";
+      w = 780;
+      h = 520;
+      launch = "${popupKitty "popup-network" "12"} env NEWT_COLORS='${newtColors}' ${pkgs.networkmanager}/bin/nmtui";
+    };
+    disk = {
+      class = "popup-disk";
+      w = 900;
+      h = 580;
+      # -x: only this filesystem (skips /proc and friends); -q: calmer redraws while it scans.
+      launch = "${popupKitty "popup-disk" "11"} ${pkgs.ncdu}/bin/ncdu -x -q --color dark /";
+    };
+    bluetui = {
+      class = "popup-bluetui";
+      w = 720;
+      h = 480;
+      # bluetui paints with the terminal's own colours; these three give its green, yellow and blue
+      # the theme's cyan, rose and soft blue (normal and bright).
+      launch = "${popupKitty "popup-bluetui" "12"} -o color2=#4ed0f9 -o color10=#4ed0f9 -o color3=#ff8fa6 -o color11=#ff8fa6 -o color4=#aab4ff -o color12=#aab4ff ${pkgs.bluetui}/bin/bluetui -c ${bluetuiConfig}";
+    };
+    bluetooth = {
+      class = "([.]blueman-manager-wrapped|blueman-manager)";
+      w = 520;
+      h = 460;
+      launch = "blueman-manager";
+    };
+  };
+
+  popupToggle = name: p: pkgs.writeShellScript "popup-${name}" ''
+    if ${hyprctl} -j clients | ${pkgs.jq}/bin/jq -e 'any(.[]; .class | test("^${p.class}$"))' > /dev/null; then
+      ${hyprctl} dispatch closewindow 'class:^${p.class}$'
+    else
+      exec ${p.launch}
+    fi
+  '';
+  popup = mapAttrs popupToggle popups;
+
+  # Later rules beat the generic "centre every floating window" rule below.
+  popupRules = concatLists (mapAttrsToList
+    (_: p:
+      let m = "match:class ^${p.class}$"; in [
+        "float on, ${m}"
+        "size ${toString p.w} ${toString p.h}, ${m}"
+        "move monitor_w-${toString (p.w + 8)} 44, ${m}"
+        "rounding 14, ${m}"
+        "animation slide top, ${m}"
+      ])
+    popups);
+
+  # Windows-style snip: drag a region and it is saved, copied to the clipboard
+  # and announced. Esc cancels quietly. The overlay is dimmed with a cyan outline
+  # to match the theme. Saving and copying never wait on anything else.
+  screenshotDir = "${config.home.homeDirectory}/Pictures/Screenshots";
+  claude = "${config.home.profileDirectory}/bin/claude";
+
+  screenshotClip = pkgs.writeShellScript "screenshot-clip" ''
+    region=$(${pkgs.slurp}/bin/slurp -b '#0a0c1a66' -c '#4ed0f9ff' -s '#ffffff12' -w 2) || exit 0
+    mkdir -p ${screenshotDir}
+    file="${screenshotDir}/$(date +%Y-%m-%d_%H-%M-%S).png"
+    ${pkgs.grim}/bin/grim -g "$region" "$file"
+    ${pkgs.wl-clipboard}/bin/wl-copy --type image/png < "$file"
+    ${pkgs.libnotify}/bin/notify-send -a Screenshot -t 2500 \
+      -h string:x-dunst-stack-tag:screenshot "Screenshot copied" "Saved in Pictures/Screenshots"
+    ${optionalString config.djh.hyprland.screenshots.aiNaming ''
+    # Named in the background so the snip itself is instant.
+    ${pkgs.util-linux}/bin/setsid -f ${screenshotName} "$file" > /dev/null 2>&1
+    ''}
+  '';
+
+  # Asks a small, fast Claude model what the screenshot shows, renames the file
+  # to "<timestamp>-<short-description>.png" and records a sentence about it in
+  # index.tsv (searched by `shots`). Any failure leaves the timestamped file as
+  # it is. NOTE: this sends the image to Anthropic; set
+  # djh.hyprland.screenshots.aiNaming = false to keep screenshots fully local.
+  screenshotName = pkgs.writeShellScript "screenshot-name" ''
+    file="$1"
+    [ -f "$file" ] || exit 0
+    cd "$(dirname "$file")"
+    base=$(basename "$file" .png)
+    # The prompt goes in on stdin: --tools takes several values and would swallow
+    # a prompt placed after it.
+    out=$(printf '%s' "Read the image file $base.png in the current directory. Reply with exactly two lines and nothing else. Line 1: a filename slug of 3 to 6 lowercase words joined by dashes saying what the screenshot shows. Line 2: one plain sentence describing it, including any visible app, website, error message or key text." \
+      | timeout 90 ${claude} -p --model haiku --no-session-persistence --tools Read 2> /dev/null) || exit 0
+    slug=$(printf '%s\n' "$out" | head -n 1 | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | tr -s '-' | sed 's/^-//; s/-$//' | cut -c1-60)
+    desc=$(printf '%s\n' "$out" | sed -n 2p | tr '\t\n' '  ')
+    [ -n "$slug" ] || exit 0
+    new="$base-$slug.png"
+    [ -e "$new" ] && exit 0
+    mv -n "$base.png" "$new"
+    printf '%s\t%s\n' "$new" "$desc" >> index.tsv
+  '';
+
+  # shots [words]: search the screenshot descriptions (all words must match),
+  # newest first. With no words, lists the latest 20.
+  shots = pkgs.writeShellScriptBin "shots" ''
+    idx="${screenshotDir}/index.tsv"
+    [ -f "$idx" ] || { echo "No screenshots have been described yet." >&2; exit 1; }
+    results=$(${pkgs.coreutils}/bin/tac "$idx")
+    for word in "$@"; do
+      results=$(printf '%s\n' "$results" | ${pkgs.gnugrep}/bin/grep -iF -- "$word" || true)
+    done
+    printf '%s\n' "$results" | ${pkgs.coreutils}/bin/head -n 20 \
+      | ${pkgs.gawk}/bin/awk -F'\t' 'NF { printf "%s\n    %s\n", $1, $2 }'
+  '';
+
   # The workspace slide used whenever the cube transition is off. The cube plugin
   # restores exactly this line when toggled off, so the two cannot drift apart.
   workspaceSlide = "workspaces, 1, 2.5, snap, slide";
@@ -127,6 +314,17 @@ in
       type = types.lines;
       default = "";
       description = "Additional Hyprland configuration";
+    };
+
+    screenshots.aiNaming = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Name each snip (Windows key + Shift + S) with a short description and add
+        it to a searchable index, by asking a Claude model what the image shows.
+        This sends every snip to Anthropic; turn it off to keep them fully local.
+        The snip is saved and copied either way.
+      '';
     };
 
     cube = {
@@ -200,6 +398,9 @@ in
       nerd-fonts.jetbrains-mono
       nerd-fonts.symbols-only
       inter
+      # Disk usage browser (opened from the disk item in the bar)
+      ncdu
+      shots # search screenshot descriptions
     ];
 
     # Declaratively set the cursor theme.
@@ -212,6 +413,10 @@ in
       # x11.enable omitted: cursor is configured for XWayland via the
       # XCURSOR_THEME/XCURSOR_SIZE env vars in the Hyprland env block below.
     };
+
+    # GTK 4 no longer inherits gtk.theme by default. This keeps the old behaviour,
+    # so GTK 4 apps keep the same theme as GTK 3 ones (adw-gtk3-dark, set in gnome.nix).
+    gtk.gtk4.theme = config.gtk.theme;
 
     # Ensure GTK also uses the correct cursor theme
     gtk = {
@@ -393,8 +598,7 @@ in
           # Default floating window size and center position
           "size 800 600, match:float true"
           "center on, match:float true"
-
-        ];
+        ] ++ popupRules;
 
         bind = [
           # Back side button: hold for mouse window control (see mousewm submap)
@@ -554,6 +758,9 @@ in
           # Screenshot
           "SUPER, Print, exec, grim -g \"$(slurp)\" - | swappy -f -"
 
+          # Physical Windows key + Shift + S: snip a region to the clipboard
+          "ALT_SHIFT, S, exec, ${screenshotClip}"
+
           # System controls
           "SUPER, Delete, exec, wlogout"
 
@@ -585,7 +792,7 @@ in
         ];
 
         bindel = [
-          ", XF86AudioRaiseVolume, exec, wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
+          ", XF86AudioRaiseVolume, exec, wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+"
           ", XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
           ", XF86MonBrightnessUp, exec, brightnessctl -e4 -n1 s 5%+"
           ", XF86MonBrightnessDown, exec, brightnessctl -e4 -n1 s 5%-"
@@ -730,7 +937,16 @@ in
 
           clock = {
             format = "{:%a %b %d   ·   %H:%M}";
-            tooltip-format = "{:%Y-%m-%d | %H:%M:%S}";
+            tooltip-format = "<tt>{calendar}</tt>";
+            calendar = {
+              mode = "month";
+              format = {
+                months = "<span color='#ffffff'><b>{}</b></span>";
+                weekdays = "<span color='#4ed0f9'>{}</span>";
+                days = "<span color='#d9d4e8'>{}</span>";
+                today = "<span color='#ff6f8a'><b><u>{}</u></b></span>";
+              };
+            };
           };
 
           "custom/animations" = {
@@ -752,8 +968,8 @@ in
           cpu = {
             format = " {usage}%";
             interval = 2;
-            tooltip-format = "CPU: {usage}%\nLoad: {load}";
-            on-click = "${config.djh.hyprland.terminal} btop";
+            tooltip-format = "CPU {usage}%\n{avg_frequency} GHz average\nLoad {load}";
+            on-click = "${popup.btop}";
           };
 
           # Free space on the root disk. The Nix store and games fill it quietly,
@@ -767,25 +983,34 @@ in
               critical = 93;
             };
             tooltip-format = "{free} free of {total}\n{used} used";
+            on-click = "${popup.disk}";
           };
 
           memory = {
             format = " {percentage}%";
             interval = 5;
-            tooltip-format = "{used:0.1f} GiB / {total:0.1f} GiB";
-            on-click = "${config.djh.hyprland.terminal} btop";
+            tooltip-format = "{used:0.1f} of {total:0.1f} GiB in use\n{avail:0.1f} GiB available\nSwap {swapUsed:0.1f} / {swapTotal:0.1f} GiB";
+            on-click = "${popup.btop}";
           };
 
           pulseaudio = {
             format = "{icon} {volume}%";
             format-muted = " muted";
+            # Same 150% ceiling as the volume keys and pulsemixer; the bar caps at 100 by default.
+            max-volume = 150;
+            scroll-step = 5;
             format-icons = [ "" "" "" ];
-            on-click = "${config.djh.hyprland.terminal} pulsemixer";
+            tooltip-format = "{desc}\n{volume}%";
+            on-click = "${popup.mixer}";
+            on-click-right = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
           };
 
           network = {
             format-wifi = "";
-            tooltip-format-wifi = "{essid}  ({signalStrength}%)\n{ipaddr}/{cidr}";
+            interval = 5;
+            on-click = "${popup.wifi}";
+            on-click-right = "${popup.network}"; # nmtui
+            tooltip-format-wifi = "{essid}  ({signalStrength}%)\n{ipaddr}\n↓ {bandwidthDownBytes}   ↑ {bandwidthUpBytes}";
             format-ethernet = " {ifname}";
             format-disconnected = " offline";
             tooltip-format = "{ipaddr}/{cidr}";
@@ -806,7 +1031,8 @@ in
             tooltip-format-connected = "{controller_alias}\t{controller_address}\n\n{num_connections} connected\n\n{device_enumerate}";
             tooltip-format-enumerate-connected = "{device_alias}\t{device_address}";
             tooltip-format-enumerate-connected-battery = "{device_alias}\t{device_address}\t{device_battery_percentage}%";
-            on-click = "blueman-manager";
+            on-click = "${popup.bluetui}";
+            on-click-right = "${popup.bluetooth}"; # Blueman
           };
 
           tray = {
@@ -819,7 +1045,10 @@ in
         /* Sampled from the reference: crimson hair #a40132 / #d3214c with its magenta
            edge #aa1091, royal navy #1f3baa, electric blue #09b6fe, cyan aura #5df1fc.
            Every island carries the whole blend; icons stay white. */
-        * { font-family: "Inter", "Symbols Nerd Font", sans-serif; font-size: 13px; font-weight: 600; min-height: 0; border: none; border-radius: 0; box-shadow: none; text-shadow: none; }
+        /* Tabular numerals: every digit is the same width, so a value going from 31%
+           to 11% no longer shrinks the whole group. Width only changes when a digit
+           is added or dropped. */
+        * { font-family: "Inter", "Symbols Nerd Font", sans-serif; font-size: 13px; font-weight: 600; min-height: 0; font-feature-settings: "tnum"; border: none; border-radius: 0; box-shadow: none; text-shadow: none; }
         window#waybar { background: transparent; color: #ffffff; }
         .modules-left, .modules-center, .modules-right { border-radius: 14px; padding: 0 6px; text-shadow: 0 1px 2px rgba(20,0,24,0.65); }
         tooltip { background: rgba(30,8,36,0.97); border: 1px solid rgba(93,241,252,0.45); border-radius: 12px; }
@@ -843,6 +1072,7 @@ in
         #custom-wallpaper, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
         #custom-wallpaper.on, #custom-animations.on, #custom-cube.on { color: #ffffff; }
         #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #disk:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
+        #custom-wallpaper:active, #custom-animations:active, #custom-cube:active, #cpu:active, #memory:active, #disk:active, #bluetooth:active, #pulseaudio:active, #network:active, #battery:active { background: rgba(255,255,255,0.28); }
         #disk.warning { color: #ffd54a; }
         #disk.critical { color: #ffffff; background: rgba(222, 31, 61, 0.55); }
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) { color: #ffd54a; }
@@ -852,41 +1082,41 @@ in
       '';
     };
 
-    # Configure pulsemixer - TUI volume control with vim keybinds
-    xdg.configFile."pulsemixer/config".text = ''
-      # Pulsemixer Configuration
-      
-      # Color scheme: 0=default, 1=dark, 2=light
-      color = 0
-      
-      # Use special characters for volume bars
-      use_unicode = 1
-      
-      # Default audio sink/source to show
-      # Leave empty to show all
-      default-tab = 0
-      
-      # Keybindings reference (pulsemixer uses Vi keybindings by default):
-      # j/k or up/down arrows: Navigate devices
-      # Left/right arrows or h/l: Navigate tabs
-      # +/- or w/s: Increase/decrease volume
-      # m: Mute/unmute
-      # q: Quit
-      # n: Goto next volume level (for sink/source)
-      # p: Goto previous volume level
-      # Space: Toggle mute
-      # /: Focus on search
-      # 0-9: Jump to device number
-      
-      # Font rendering (can help with unicode)
-      source-output-index-width = 1
-      sink-input-index-width = 1
+    # pulsemixer: TUI volume control. It reads ~/.config/pulsemixer.cfg (an
+    # earlier pulsemixer/config here was in a place it never looked). Keys are
+    # single characters or curses constants, so Ctrl combinations cannot be bound.
+    xdg.configFile."pulsemixer.cfg".text = ''
+      [general]
+      # h/l change the volume by step, H/L by step-big (percent).
+      step = 5
+      step-big = 10
+
+      [keys]
+      # Move: hjkl, g/G for first/last, arrows and Home/End as well.
+      up        = k, KEY_UP, KEY_PPAGE
+      down      = j, KEY_DOWN, KEY_NPAGE
+      left      = h, KEY_LEFT
+      right     = l, KEY_RIGHT
+      left-big  = H, KEY_SLEFT
+      right-big = L, KEY_SRIGHT
+      top       = g, KEY_HOME
+      bottom    = G, KEY_END
+      # Tabs: o = Output, i = Input, c = Cards. [ and ] step through them
+      # (the first key listed is the one shown in the header).
+      mode1     = o, KEY_F1
+      mode2     = i, KEY_F2
+      mode3     = c, KEY_F3
+      next-mode = ], KEY_TAB
+      prev-mode = [, KEY_BTAB
+      mute      = m
+      lock      = ' '
+      quit      = q, KEY_ESC
     '';
     programs.rofi = {
       enable = true;
       package = pkgs.rofi;
       theme = "Arc-Dark";
-      extraConfig = {
+      settings = {
         modi = "drun,run,window";
         show-icons = true;
         drun-display-format = "{name}";

@@ -2,6 +2,9 @@
 
 {
   programs.zsh = {
+    # Keep dotfiles in $HOME (the pre-26.05 default). The new default moves them
+    # to ~/.config/zsh, which would need ZDOTDIR set before zsh starts.
+    dotDir = config.home.homeDirectory;
     enable = true;
     defaultKeymap = "viins"; # Vi-like key bindings
 
