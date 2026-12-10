@@ -7,6 +7,7 @@
     ./programs/zsh.nix
     ./modules/animated-wallpaper.nix
     ./modules/audio-simple.nix
+    ./modules/battery-alert.nix
     ./modules/chat.nix
     ./modules/claude-code.nix
     ./modules/hm-auto-commit.nix
@@ -37,6 +38,7 @@
   # Module enables
   djh.animated-wallpaper.enable = true;
   djh.audio.enable = true;
+  djh.battery-alert.enable = true;
   djh.chat.enable = true;
   djh.claude-code.enable = true;
   djh.hm-auto-commit.enable = true;
