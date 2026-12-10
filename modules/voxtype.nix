@@ -222,7 +222,7 @@ let
         done
         sleep 0.2
         text="$(cat "$file" 2>/dev/null || true)"
-        rm -f "$file"
+        rm -f "$file" "$file.done"
         [ -n "$text" ] || exit 0
 
         # Detached so the key script ends at once; output goes to the journal
