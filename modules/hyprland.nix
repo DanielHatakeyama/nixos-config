@@ -613,9 +613,6 @@ in
         # make Hyprland skip it: i = any modifiers held, l = session locked,
         # p = a window (VM, remote desktop) is inhibiting shortcuts, u = any
         # submap. Escape is the way out if the release event itself is lost.
-        # The way out of any mode, whatever it is: u makes it work inside every
-        # submap. Add new submaps freely; this already covers them.
-        bindilpu = SUPER, escape, submap, reset
         bindrilpu = , mouse:275, submap, reset
         submap = mousewm
         bindm = , mouse:272, movewindow
