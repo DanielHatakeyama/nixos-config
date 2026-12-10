@@ -699,10 +699,10 @@ in
         mainBar = {
           layer = "top";
           position = "top";
-          height = 36;
-          margin-top = 6;
-          margin-left = 10;
-          margin-right = 10;
+          height = 30;
+          margin-top = 4;
+          margin-left = 8;
+          margin-right = 8;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
           modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
@@ -794,7 +794,7 @@ in
           };
 
           tray = {
-            icon-size = 21;
+            icon-size = 18;
             spacing = 10;
           };
         };
@@ -812,18 +812,18 @@ in
            startup, and the bar (reopened on every show) looks like it is still
            loading. The workspace pill may still grow into place. */
         #workspaces button { transition: padding 180ms ease; }
-        #workspaces button { margin: 5px 2px; padding: 0 9px; border-radius: 9px; color: rgba(255,255,255,0.66); }
+        #workspaces button { margin: 3px 2px; padding: 0 9px; border-radius: 9px; color: rgba(255,255,255,0.66); }
         #workspaces button:hover { background: rgba(255,255,255,0.18); color: #ffffff; transition: background-color 180ms ease, color 180ms ease, padding 180ms ease; }
         #window { margin: 0 10px; color: rgba(255,255,255,0.90); font-weight: 500; }
         #clock { padding: 0 14px; }
         /* Mouse window control: just a quiet icon among the other indicators. */
-        #submap { margin: 4px 1px; padding: 0 9px; border-radius: 9px; color: #ffffff; background: rgba(255,255,255,0.16); }
+        #submap { margin: 3px 1px; padding: 0 9px; border-radius: 9px; color: #ffffff; background: rgba(255,255,255,0.16); }
         /* Voice keys: hidden until voxtype is listening or transcribing. */
-        #custom-voice { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-voice { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
         #custom-voice.recording { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
         #custom-voice.transcribing { color: rgba(255, 255, 255, 0.60); }
 
-        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
         #custom-wallpaper, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
         #custom-wallpaper.on, #custom-animations.on, #custom-cube.on { color: #ffffff; }
         #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
