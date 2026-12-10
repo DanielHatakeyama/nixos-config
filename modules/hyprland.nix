@@ -800,9 +800,12 @@ in
         .modules-left, .modules-center, .modules-right { border-radius: 14px; padding: 0 6px; text-shadow: 0 1px 2px rgba(20,0,24,0.65); }
         tooltip { background: rgba(30,8,36,0.97); border: 1px solid rgba(93,241,252,0.45); border-radius: 12px; }
         tooltip label { color: #ffffff; }
-        #workspaces button, #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery, #clock { transition: background-color 180ms ease, color 180ms ease, padding 180ms ease, box-shadow 180ms ease; }
+        /* Fades are for hovering only. Declared on the plain state they also run at
+           startup, and the bar (reopened on every show) looks like it is still
+           loading. The workspace pill may still grow into place. */
+        #workspaces button { transition: padding 180ms ease; }
         #workspaces button { margin: 5px 2px; padding: 0 9px; border-radius: 9px; color: rgba(255,255,255,0.66); }
-        #workspaces button:hover { background: rgba(255,255,255,0.18); color: #ffffff; }
+        #workspaces button:hover { background: rgba(255,255,255,0.18); color: #ffffff; transition: background-color 180ms ease, color 180ms ease, padding 180ms ease; }
         #window { margin: 0 10px; color: rgba(255,255,255,0.90); font-weight: 500; }
         #clock { padding: 0 14px; }
         /* Mouse window control: just a quiet icon among the other indicators. */
@@ -815,7 +818,7 @@ in
         #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery { margin: 4px 1px; padding: 0 9px; border-radius: 9px; }
         #custom-wallpaper, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
         #custom-wallpaper.on, #custom-animations.on, #custom-cube.on { color: #ffffff; }
-        #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); }
+        #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) { color: #ffd54a; }
         #tray { padding: 0 8px; }
         .modules-left, .modules-center, .modules-right { background: linear-gradient(100deg, rgba(112,2,40,0.82), rgba(72,10,84,0.72) 45%, rgba(20,36,112,0.74) 70%, rgba(6,86,150,0.82)); border: 1px solid rgba(93,241,252,0.34); box-shadow: inset 0 -2px 0 rgba(9,182,254,0.55), inset 0 1px 0 rgba(255,80,130,0.40); }
