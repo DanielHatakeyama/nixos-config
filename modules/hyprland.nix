@@ -37,21 +37,6 @@ let
     fi
   '';
 
-  # Show or hide the bar by closing and reopening it. Waybar's own hide (SIGUSR1)
-  # only turns the surface invisible, which Hyprland cannot animate. Closing it
-  # lets Hyprland slide it with the windows when animations are on, and drop it
-  # instantly when they are off. reset-failed: quick repeated toggles would
-  # otherwise hit systemd's start limit and leave no bar at all.
-  barToggle = pkgs.writeShellScript "bar-toggle" ''
-    systemctl=${pkgs.systemd}/bin/systemctl
-    if $systemctl --user is-active --quiet waybar; then
-      $systemctl --user stop waybar
-    else
-      $systemctl --user reset-failed waybar 2>/dev/null
-      $systemctl --user start waybar
-    fi
-  '';
-
   # The workspace slide used whenever the cube transition is off. The cube plugin
   # restores exactly this line when toggled off, so the two cannot drift apart.
   workspaceSlide = "workspaces, 1, 2.5, snap, slide";
@@ -344,13 +329,7 @@ in
             # that is missing or fails to load leaves the normal transition
             # instead of no workspace animation at all.
             workspaceSlide
-            # Same curve and speed as windowsMove, so the bar and the windows
-            # filling its space travel together.
-            "layers, 1, 2.2, snap, fade"
-            # Unset, a layer fade falls back to the global 800ms, which left the bar
-            # faint long after it had slid into place.
-            "fadeLayersIn, 1, 1, snap"
-            "fadeLayersOut, 1, 1.5, snap"
+            "layers, 1, 2, snap, fade"
           ];
         };
 
@@ -366,7 +345,6 @@ in
         layerrule = [
           "blur on, match:namespace waybar"
           "ignore_alpha 0.2, match:namespace waybar"
-          "animation slide top, match:namespace waybar"
         ];
 
         # Window rules for application-specific behavior
@@ -549,7 +527,7 @@ in
           "SUPER, Delete, exec, wlogout"
 
           # Toggle waybar visibility
-          "SUPER_SHIFT, f, exec, ${barToggle}"
+          "SUPER_SHIFT, f, exec, pkill -SIGUSR1 waybar"
         ];
 
         # Mouse bindings
