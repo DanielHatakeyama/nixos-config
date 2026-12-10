@@ -71,8 +71,6 @@ with lib;
         
         # Plugin configurations
         set -g @tmux_power_theme 'cyan'
-        set -g @resurrect-capture-pane-contents 'on'
-        set -g @continuum-restore 'on'
         
         # Disable wrap-around on seamless Vim ⇄ tmux navigation
         unbind -n C-h
@@ -90,20 +88,37 @@ with lib;
         bind -n C-l if-shell "#{@is_vim}" 'send-keys C-l'  'if -F "#{pane_at_right}"  "" "select-pane -R"'
       '';
 
-      # Tmux plugins from your configuration
+      # Tmux plugins. Order matters: continuum saves by hooking the status bar
+      # text, so it has to load AFTER the theme (which replaces that text), and
+      # its settings have to be set BEFORE it loads, because it reads them at
+      # startup. Both were wrong before, so nothing was being auto-saved.
       plugins = with pkgs.tmuxPlugins; [
-        # Core navigation and workflow plugins
-        vim-tmux-navigator # Navigate between vim and tmux panes with Ctrl-hjkl
+        # Navigate between vim and tmux panes with Ctrl-hjkl
+        vim-tmux-navigator
 
-        # Session management
-        resurrect # Persist tmux sessions after computer restart
-        continuum # Automatically saves sessions every 15 minutes
-
-        # Theme - using power-theme as alternative to themepack
+        # Theme
         {
           plugin = power-theme;
           extraConfig = ''
             set -g @tmux_power_theme 'cyan'
+          '';
+        }
+
+        # Saves sessions (windows, panes, directories, scrollback) on demand
+        {
+          plugin = resurrect;
+          extraConfig = ''
+            set -g @resurrect-capture-pane-contents 'on'
+          '';
+        }
+
+        # Last: saves every 10 minutes, and restores the last save when the
+        # tmux server first starts (after a reboot or power loss).
+        {
+          plugin = continuum;
+          extraConfig = ''
+            set -g @continuum-restore 'on'
+            set -g @continuum-save-interval '10'
           '';
         }
       ];

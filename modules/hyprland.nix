@@ -708,7 +708,7 @@ in
           margin-right = 8;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "disk" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -754,6 +754,19 @@ in
             interval = 2;
             tooltip-format = "CPU: {usage}%\nLoad: {load}";
             on-click = "${config.djh.hyprland.terminal} btop";
+          };
+
+          # Free space on the root disk. The Nix store and games fill it quietly,
+          # and a full disk breaks builds, so it warns well before that.
+          disk = {
+            path = "/";
+            format = "󰋊 {percentage_used}%";
+            interval = 30;
+            states = {
+              warning = 85;
+              critical = 93;
+            };
+            tooltip-format = "{free} free of {total}\n{used} used";
           };
 
           memory = {
@@ -826,10 +839,12 @@ in
         #custom-voice.recording { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
         #custom-voice.transcribing { color: rgba(255, 255, 255, 0.60); }
 
-        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #bluetooth, #pulseaudio, #network, #battery { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #disk, #bluetooth, #pulseaudio, #network, #battery { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
         #custom-wallpaper, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
         #custom-wallpaper.on, #custom-animations.on, #custom-cube.on { color: #ffffff; }
-        #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
+        #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #disk:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
+        #disk.warning { color: #ffd54a; }
+        #disk.critical { color: #ffffff; background: rgba(222, 31, 61, 0.55); }
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) { color: #ffd54a; }
         #tray { padding: 0 8px; }
         .modules-left, .modules-center, .modules-right { background: linear-gradient(100deg, rgba(112,2,40,0.82), rgba(72,10,84,0.72) 45%, rgba(20,36,112,0.74) 70%, rgba(6,86,150,0.82)); border: 1px solid rgba(93,241,252,0.34); box-shadow: inset 0 -2px 0 rgba(9,182,254,0.55), inset 0 1px 0 rgba(255,80,130,0.40); }
