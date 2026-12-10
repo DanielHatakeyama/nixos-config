@@ -355,6 +355,10 @@ in
             # instead of no workspace animation at all.
             workspaceSlide
             "layers, 1, 2, snap, fade"
+            # A layer fade that is not set falls back to the global 800ms, which left
+            # the bar lingering after Super+F. Out is off (the bar just goes), in is quick.
+            "fadeLayersOut, 0"
+            "fadeLayersIn, 1, 1, snap"
           ];
         };
 
