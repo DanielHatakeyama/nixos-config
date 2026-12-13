@@ -37,6 +37,39 @@ let
     fi
   '';
 
+  # The waybar display button switches the external monitor between extending
+  # the laptop screen and mirroring it. State is read back from the compositor
+  # (mirrorOf), never stored, so it cannot drift; a config reload returns to
+  # extend, the declared default. The button hides when nothing is plugged in.
+  jqBin = "${pkgs.jq}/bin/jq";
+
+  displayInfo = pkgs.writeShellScript "display-info" ''
+    # Prints "<external output> <mirrorOf>", or nothing without an external display.
+    ${hyprctl} monitors -j | ${jqBin} -r '[.[] | select(.name != "eDP-1")][0] | select(. != null) | "\(.name) \(.mirrorOf)"'
+  '';
+
+  displayToggle = pkgs.writeShellScript "display-toggle" ''
+    read -r ext mirrored < <(${displayInfo})
+    [ -n "$ext" ] || exit 0
+    if [ "$mirrored" = none ]; then
+      ${hyprctl} keyword monitor "$ext,preferred,auto,1,mirror,eDP-1"
+    else
+      ${hyprctl} keyword monitor "$ext,preferred,1920x0,1"
+    fi
+    ${pkgs.procps}/bin/pkill -RTMIN+11 waybar
+  '';
+
+  displayStatus = pkgs.writeShellScript "display-status" ''
+    read -r ext mirrored < <(${displayInfo})
+    if [ -z "$ext" ]; then
+      echo '{"text": "", "class": "none", "tooltip": "No external display"}'
+    elif [ "$mirrored" = none ]; then
+      echo "{\"text\": \"󰍹\", \"class\": \"extend\", \"tooltip\": \"$ext extends the laptop screen (click to mirror)\"}"
+    else
+      echo "{\"text\": \"󰍺\", \"class\": \"mirror\", \"tooltip\": \"$ext mirrors the laptop screen (click to extend)\"}"
+    fi
+  '';
+
   # Double left click while holding the mouse window control button toggles
   # fullscreen, like Super+F. Hyprland has no double-click bind, so each click
   # runs this: a second press within 400ms and a few pixels of the first counts.
@@ -915,7 +948,7 @@ in
           margin-right = 8;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/animations" "cpu" "memory" "disk" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/display" "custom/animations" "cpu" "memory" "disk" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -947,6 +980,14 @@ in
                 today = "<span color='#ff6f8a'><b><u>{}</u></b></span>";
               };
             };
+          };
+
+          "custom/display" = {
+            exec = "${displayStatus}";
+            return-type = "json";
+            interval = 3; # also catches hotplug, which sends no signal
+            signal = 11;
+            on-click = "${displayToggle}";
           };
 
           "custom/animations" = {
@@ -1068,11 +1109,12 @@ in
         #custom-voice.recording { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
         #custom-voice.transcribing { color: rgba(255, 255, 255, 0.60); }
 
-        #custom-wallpaper, #custom-animations, #custom-cube, #cpu, #memory, #disk, #bluetooth, #pulseaudio, #network, #battery { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
-        #custom-wallpaper, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
-        #custom-wallpaper.on, #custom-animations.on, #custom-cube.on { color: #ffffff; }
-        #custom-wallpaper:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #disk:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
-        #custom-wallpaper:active, #custom-animations:active, #custom-cube:active, #cpu:active, #memory:active, #disk:active, #bluetooth:active, #pulseaudio:active, #network:active, #battery:active { background: rgba(255,255,255,0.28); }
+        #custom-wallpaper, #custom-display, #custom-animations, #custom-cube, #cpu, #memory, #disk, #bluetooth, #pulseaudio, #network, #battery { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-wallpaper, #custom-display, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
+        #custom-wallpaper.on, #custom-display.extend, #custom-display.mirror, #custom-animations.on, #custom-cube.on { color: #ffffff; }
+        #custom-wallpaper:hover, #custom-display:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #disk:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
+        #custom-wallpaper:active, #custom-display:active, #custom-animations:active, #custom-cube:active, #cpu:active, #memory:active, #disk:active, #bluetooth:active, #pulseaudio:active, #network:active, #battery:active { background: rgba(255,255,255,0.28); }
+        #custom-display.none { padding: 0; margin: 0; min-width: 0; }
         #disk.warning { color: #ffd54a; }
         #disk.critical { color: #ffffff; background: rgba(222, 31, 61, 0.55); }
         #pulseaudio.muted, #network.disconnected, #battery.critical:not(.charging) { color: #ffd54a; }
