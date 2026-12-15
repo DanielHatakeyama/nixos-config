@@ -347,8 +347,14 @@ void main() {
             // The face turning away darkens, the one coming into view brightens.
             const float OUTSHADE = 1.F - 0.55F * PROGRESS;
             const float INSHADE  = 0.45F + 0.55F * PROGRESS;
+            // Depth testing is off, so the nearer face has to be drawn last. The
+            // outgoing face is nearer until the cube has turned 45 degrees, then
+            // the incoming one is.
+            const bool INCOMING_NEARER = ANGLE > float(M_PI) / 4.F;
+            if (s.haveIncoming && !INCOMING_NEARER)
+                drawFace(true, ANGLE, s.direction, W, H, s.incoming->getTexture()->m_texID, INSHADE);
             drawFace(false, ANGLE, s.direction, W, H, s.outgoing->getTexture()->m_texID, OUTSHADE);
-            if (s.haveIncoming)
+            if (s.haveIncoming && INCOMING_NEARER)
                 drawFace(true, ANGLE, s.direction, W, H, s.incoming->getTexture()->m_texID, INSHADE);
 
             glBindTexture(GL_TEXTURE_2D, prevTex);
