@@ -41,6 +41,22 @@ with lib;
       };
     };
 
+    # ChatGPT as a standalone app. OpenAI ships no Linux desktop app (nixpkgs'
+    # chatgpt packages are macOS-only), so this is its web app in a Chromium
+    # app window, like Google Meet above.
+    xdg.desktopEntries.chatgpt = {
+      name = "ChatGPT";
+      comment = "ChatGPT web app in its own window";
+      exec = "${pkgs.chromium}/bin/chromium --app=https://chatgpt.com";
+      icon = "chromium";
+      terminal = false;
+      categories = [ "Network" "Chat" ];
+      settings = {
+        StartupNotify = "true";
+        StartupWMClass = "chatgpt.com";
+      };
+    };
+
     # Zoom with proper audio integration
     xdg.desktopEntries.zoom = {
       name = "Zoom";
