@@ -171,6 +171,17 @@ in
             echo "hms: no config changes — tag '$TAG' applied to current HEAD and pushed."
           fi
         fi
+
+        # /etc/nixos re-activates its pinned rev of this repo at every boot, so
+        # a switch that is ahead of the pin is lost on reboot. Say so. nrs
+        # moves the pin right after this and sets HMS_UNDER_NRS to stay quiet.
+        if [[ -z "''${HMS_UNDER_NRS:-}" && "$_hmdir" == "${configDir}" ]]; then
+          _pinned=$(${pkgs.jq}/bin/jq -r '.nodes["home-manager-config"].locked.rev' /etc/nixos/flake.lock 2>/dev/null || true)
+          _head=$(${pkgs.git}/bin/git -C "$_hmdir" rev-parse HEAD 2>/dev/null || true)
+          if [[ -n "$_pinned" && "$_pinned" != "$_head" ]]; then
+            echo "hms: applied, but NOT permanent. /etc/nixos still pins ''${_pinned:0:8}; run nrs to keep this after a reboot."
+          fi
+        fi
       '')
 
       # hms only changes the user generation. /etc/nixos pins a rev of this
@@ -208,7 +219,7 @@ in
           "path:$_sysdir#nixosConfigurations.nixos.config.system.build.toplevel"
 
         echo "nrs: [2/5] hms"
-        (cd "$_hmdir" && ${config.home.profileDirectory}/bin/hms)
+        (cd "$_hmdir" && HMS_UNDER_NRS=1 ${config.home.profileDirectory}/bin/hms)
 
         # The auto-commit refuses files that look like secrets. Pinning then
         # would quietly boot into the previous config.
