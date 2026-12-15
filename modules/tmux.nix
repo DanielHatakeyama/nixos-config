@@ -109,16 +109,20 @@ with lib;
           plugin = resurrect;
           extraConfig = ''
             set -g @resurrect-capture-pane-contents 'on'
+
+            # Closing the terminal or logging out detaches the client, so
+            # save then too instead of waiting for the next timer tick.
+            set-hook -g client-detached 'run-shell "#{@resurrect-save-script-path} quiet"'
           '';
         }
 
-        # Last: saves every 10 minutes, and restores the last save when the
+        # Last: saves every 5 minutes, and restores the last save when the
         # tmux server first starts (after a reboot or power loss).
         {
           plugin = continuum;
           extraConfig = ''
             set -g @continuum-restore 'on'
-            set -g @continuum-save-interval '10'
+            set -g @continuum-save-interval '5'
           '';
         }
       ];
