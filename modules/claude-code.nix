@@ -13,7 +13,17 @@ in
   config = mkIf cfg.enable {
     programs.claude-code = {
       enable = true;
-      package = pkgs.claude-code;
+      # Pinned ahead of nixpkgs for Opus 5.6 support (first in 2.1.357). Drop
+      # the override once nixpkgs' claude-code reaches this version.
+      package = pkgs.claude-code.override {
+        manifest = {
+          version = "2.1.357";
+          platforms.linux-x64 = {
+            binary = "claude.zst";
+            checksum = "c81b613497998c45b2e87dfb0416a35aefbe0656a7401a05b98d4b108032d2df";
+          };
+        };
+      };
 
       # Loaded into every session (including the voice-started ones), so it
       # holds only stable facts. Procedures that get repeated belong in
