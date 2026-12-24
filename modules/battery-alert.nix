@@ -64,22 +64,22 @@ let
           org.freedesktop.login1.Manager CanHibernate 2>/dev/null | cut -d'"' -f2 || true)
         if [ "$can" = "yes" ]; then
           notify-send -u critical -a Battery -i battery-empty \
-            -h string:x-dunst-stack-tag:battery -h "int:value:$cap" \
+            -h string:x-canonical-private-synchronous:battery -h "int:value:$cap" \
             "Hibernating" "$cap% left. Everything will be here when you plug in and start up."
           sleep 4
           if [ -n "''${BATTERY_ALERT_DRY:-}" ]; then echo "would hibernate"; else systemctl hibernate; fi
         else
           notify-send -u critical -a Battery -i battery-empty \
-            -h string:x-dunst-stack-tag:battery -h "int:value:$cap" \
+            -h string:x-canonical-private-synchronous:battery -h "int:value:$cap" \
             "Battery almost empty" "$cap% remaining. The laptop is about to power off."
         fi
       elif [ "$level" -eq 2 ]; then
         notify-send -u critical -a Battery -i battery-empty \
-          -h string:x-dunst-stack-tag:battery -h "int:value:$cap" \
+          -h string:x-canonical-private-synchronous:battery -h "int:value:$cap" \
           "Battery critically low" "$cap% remaining. Plug in now."
       else
         notify-send -u normal -a Battery -i battery-low \
-          -h string:x-dunst-stack-tag:battery -h "int:value:$cap" \
+          -h string:x-canonical-private-synchronous:battery -h "int:value:$cap" \
           "Battery low" "$cap% remaining."
       fi
     '';

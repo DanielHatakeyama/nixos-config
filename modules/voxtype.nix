@@ -435,7 +435,7 @@ in
           fallback_on_empty = false;
         };
         # Notifications are off: the typed text is the feedback, and the
-        # popups clash with the dunst styling.
+        # popups would only repeat it.
         notification = {
           on_recording_start = false;
           on_recording_stop = false;

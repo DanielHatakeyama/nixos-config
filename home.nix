@@ -20,6 +20,7 @@
     ./modules/kitty.nix
     ./modules/lights.nix
     ./modules/neovim.nix
+    ./modules/notifications.nix
     # ./modules/theme.nix
     ./modules/tmux.nix
     ./modules/tridactyl.nix
@@ -53,6 +54,7 @@
   djh.hyprland.enable = true;
   djh.kitty.enable = true;
   djh.neovim.enable = true;
+  djh.notifications.enable = true;
   djh.tmux.enable = true;
   djh.tridactyl.enable = true;
   djh.voxtype.enable = true;

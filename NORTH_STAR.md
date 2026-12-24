@@ -98,7 +98,7 @@ scripts and tools get their own modules.
 - Wallpaper is tracked in `wallpapers/` and referenced via `home.file`. Hyprpaper
   reads from the nix-managed symlink location.
 - A custom login screen and boot splash are eventually configured declaratively.
-- Waybar, dunst, rofi, and hyprpaper are all fully declarative with no external
+- Waybar, swaync, rofi, and hyprpaper are all fully declarative with no external
   config files needed.
 
 ### Keyboard and Navigation
@@ -137,7 +137,7 @@ scripts and tools get their own modules.
 
 ### Theme
 
-- Catppuccin Mocha throughout: GTK, Qt, cursors, Neovim, kitty, waybar, dunst.
+- Catppuccin Mocha throughout: GTK, Qt, cursors, Neovim, kitty, waybar, swaync.
 - A single `djh.theme` module controls the entire theme. Enabling it applies
   consistently across all surfaces. No per-module color overrides.
 - The theme module is fixed and re-enabled (it was disabled due to a nixpkgs API

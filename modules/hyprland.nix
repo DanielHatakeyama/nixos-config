@@ -239,7 +239,7 @@ let
     ${pkgs.grim}/bin/grim -g "$region" "$file"
     ${pkgs.wl-clipboard}/bin/wl-copy --type image/png < "$file"
     ${pkgs.libnotify}/bin/notify-send -a Screenshot -t 2500 \
-      -h string:x-dunst-stack-tag:screenshot "Screenshot copied" "Saved in Pictures/Screenshots"
+      -i "$file" -h string:x-canonical-private-synchronous:screenshot "Screenshot copied" "Saved in Pictures/Screenshots"
     ${optionalString config.djh.hyprland.screenshots.aiNaming ''
     # Named in the background so the snip itself is instant.
     ${pkgs.util-linux}/bin/setsid -f ${screenshotName} "$file" > /dev/null 2>&1
@@ -409,7 +409,6 @@ in
       slurp # Area selection for screenshots
       swappy # Screenshot editor
       waybar # Status bar
-      dunst # Notification daemon
       pulsemixer # TUI volume control with vim keybinds
       blueman # Bluetooth manager GUI
       brightnessctl # Brightness control
@@ -612,8 +611,6 @@ in
         layerrule = [
           "blur on, match:namespace waybar"
           "ignore_alpha 0.2, match:namespace waybar"
-          "blur on, match:namespace notifications"
-          "ignore_alpha 0.3, match:namespace notifications"
         ];
 
         # Window rules for application-specific behavior
@@ -831,9 +828,9 @@ in
           ", XF86MonBrightnessDown, exec, brightnessctl -e4 -n1 s 5%-"
         ];
 
-        # Startup applications. waybar and dunst are deliberately NOT here:
+        # Startup applications. waybar and swaync are deliberately NOT here:
         # both run as proper systemd --user services (programs.waybar.systemd
-        # below; services.dunst always creates one) tied to
+        # below; services.swaync in notifications.nix) tied to
         # graphical-session.target, which Hyprland's own systemd.enable
         # activates. That gets them Restart=on-failure and an automatic
         # reload on config changes — a bare exec-once process has neither,
@@ -948,7 +945,7 @@ in
           margin-right = 8;
           modules-left = [ "hyprland/workspaces" "hyprland/window" ];
           modules-center = [ "clock" ];
-          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/display" "custom/animations" "cpu" "memory" "disk" "bluetooth" "pulseaudio" "network" "battery" "tray" ];
+          modules-right = [ "hyprland/submap" ] ++ optional config.djh.voxtype.enable "custom/voice" ++ optional config.djh.animated-wallpaper.enable "custom/wallpaper" ++ optional config.djh.hyprland.cube.enable "custom/cube" ++ [ "custom/display" "custom/animations" "cpu" "memory" "disk" "bluetooth" "pulseaudio" "network" "battery" ] ++ optional config.djh.notifications.enable "custom/notifications" ++ [ "tray" ];
 
           "hyprland/workspaces" = {
             format = "{name}";
@@ -1109,11 +1106,14 @@ in
         #custom-voice.recording { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
         #custom-voice.transcribing { color: rgba(255, 255, 255, 0.60); }
 
-        #custom-wallpaper, #custom-display, #custom-animations, #custom-cube, #cpu, #memory, #disk, #bluetooth, #pulseaudio, #network, #battery { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
+        #custom-wallpaper, #custom-display, #custom-animations, #custom-cube, #cpu, #memory, #disk, #bluetooth, #pulseaudio, #network, #battery, #custom-notifications { margin: 3px 1px; padding: 0 9px; border-radius: 9px; }
         #custom-wallpaper, #custom-display, #custom-animations, #custom-cube { color: rgba(255,255,255,0.38); }
+        #custom-notifications { color: rgba(255,255,255,0.60); }
+        #custom-notifications.notification { color: #ffffff; }
+        #custom-notifications.dnd-none, #custom-notifications.dnd-notification { color: rgba(255,255,255,0.38); }
         #custom-wallpaper.on, #custom-display.extend, #custom-display.mirror, #custom-animations.on, #custom-cube.on { color: #ffffff; }
-        #custom-wallpaper:hover, #custom-display:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #disk:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
-        #custom-wallpaper:active, #custom-display:active, #custom-animations:active, #custom-cube:active, #cpu:active, #memory:active, #disk:active, #bluetooth:active, #pulseaudio:active, #network:active, #battery:active { background: rgba(255,255,255,0.28); }
+        #custom-wallpaper:hover, #custom-display:hover, #custom-animations:hover, #custom-cube:hover, #cpu:hover, #memory:hover, #disk:hover, #bluetooth:hover, #pulseaudio:hover, #network:hover, #battery:hover, #custom-notifications:hover { background: rgba(255,255,255,0.18); transition: background-color 180ms ease; }
+        #custom-wallpaper:active, #custom-display:active, #custom-animations:active, #custom-cube:active, #cpu:active, #memory:active, #disk:active, #bluetooth:active, #pulseaudio:active, #network:active, #battery:active, #custom-notifications:active { background: rgba(255,255,255,0.28); }
         #custom-display.none { padding: 0; margin: 0; min-width: 0; }
         #disk.warning { color: #ffd54a; }
         #disk.critical { color: #ffffff; background: rgba(222, 31, 61, 0.55); }
@@ -1185,101 +1185,6 @@ in
         window-match-fields = "all";
         icon-theme = "Papirus-Dark";
         application-fallback-icon = "";
-      };
-    };
-
-    # Enable necessary services
-    # Notifications: ink glass to match the bar. Blur comes from the layerrule
-    # above; the rim colour carries the urgency (blue for normal, crimson for
-    # critical, quiet for low). Colour is limited to that and the progress bar.
-    services.dunst = {
-      enable = true;
-      settings = {
-        global = {
-          # Placement: top right, just under the bar.
-          follow = "mouse";
-          origin = "top-right";
-          offset = "(8, 8)";
-          width = 360;
-          height = "(0, 220)";
-          notification_limit = 5;
-          gap_size = 8;
-
-          # Shape
-          corner_radius = 14;
-          frame_width = 1;
-          padding = 12;
-          horizontal_padding = 14;
-          text_icon_padding = 12;
-          separator_height = 0;
-          transparency = 0;
-
-          # Text
-          font = "Inter 11";
-          format = "<b>%s</b>\\n%b";
-          alignment = "left";
-          vertical_alignment = "center";
-          markup = "full";
-          word_wrap = true;
-          ellipsize = "end";
-          show_age_threshold = 60;
-          indicate_hidden = true;
-          show_indicators = false;
-
-          # Icons
-          icon_position = "left";
-          min_icon_size = 36;
-          max_icon_size = 48;
-          icon_corner_radius = 10;
-          enable_recursive_icon_lookup = true;
-          # Looked up by theme name (Papirus comes from theme.nix). The iconTheme
-          # option only writes an old-style path list that dunst 1.13 ignores.
-          icon_theme = "Papirus-Dark";
-
-          # Progress bar (volume, brightness): the theme's crimson into blue.
-          progress_bar = true;
-          progress_bar_height = 6;
-          progress_bar_frame_width = 0;
-          progress_bar_corner_radius = 3;
-          highlight = "#de1f3d, #09b6fe";
-
-          # Repeats stack into one with a count instead of piling up.
-          stack_duplicates = true;
-          hide_duplicate_count = false;
-
-          # Click: left dismisses, middle runs the action, right clears all.
-          mouse_left_click = "close_current";
-          mouse_middle_click = "do_action, close_current";
-          mouse_right_click = "close_all";
-
-          sticky_history = true;
-          history_length = 20;
-          idle_threshold = 120;
-          dmenu = "${pkgs.rofi}/bin/rofi -dmenu -p dunst:";
-          browser = "zen-browser";
-          always_run_script = true;
-          title = "Dunst";
-          class = "Dunst";
-        };
-
-        urgency_low = {
-          background = "#16122aE6";
-          foreground = "#d9d4e8";
-          frame_color = "#ffffff33";
-          timeout = 4;
-        };
-        urgency_normal = {
-          background = "#16122aE6";
-          foreground = "#f6f3fb";
-          frame_color = "#4ed0f966";
-          timeout = 7;
-        };
-        urgency_critical = {
-          background = "#2a0c1cE6";
-          foreground = "#ffffff";
-          frame_color = "#de1f3dCC";
-          timeout = 0;
-        };
       };
     };
   };
