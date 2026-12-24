@@ -79,7 +79,7 @@ with lib;
         unbind -n C-l
         
         # Detect when the current pane is running Vim/Neovim
-        set -g @is_vim 'ps -o state=,comm= -t "#{pane_tty}" | grep -iqE "^[^TXZ ]+ +(view|l?n?vim?x?)(diff)?$"'
+        set -g @is_vim 'ps -o state=,comm= -t "#{pane_tty}" | grep -iqE "^[^TXZ ]+ +(view|fzf|l?n?vim?x?)(diff)?$"'
         
         # Re-bind the keys with conditional, no-wrap logic
         bind -n C-h if-shell "#{@is_vim}" 'send-keys C-h'  'if -F "#{pane_at_left}"   "" "select-pane -L"'

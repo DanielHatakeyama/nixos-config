@@ -13,6 +13,7 @@
     ./modules/hm-auto-commit.nix
     ./modules/hms.nix
     ./modules/desktop-integration.nix
+    ./modules/fzf.nix
     ./modules/gaming.nix
     ./modules/gnome.nix
     ./modules/hyprland.nix
@@ -45,6 +46,7 @@
   djh.hms.enable = true;
   djh.lights.enable = true;
   djh.desktop-integration.enable = true;
+  djh.fzf.enable = true;
   djh.gaming.enable = true;
   djh.gnome.enable = true;
   djh.gnome.enableTilingExtensions = true;

@@ -12,26 +12,16 @@ let
     exec bash -c "exec $(command -v nix-shell) \"\$@\" --run '${pkgs.zsh}/bin/zsh'" -- "$@"
   '';
 
-  # Interactive audio sink switcher.
+  # Audio output switcher: fuzzy picker, or `audio-switch <text>` to pre-filter.
   audio-switch = pkgs.writeShellScriptBin "audio-switch" ''
-    echo "Available audio outputs:"
-    pactl list short sinks | nl
-
-    if [ -z "$1" ]; then
-      echo ""
-      echo "Usage: audio-switch <number>"
-      exit 1
-    fi
-
-    SINK=$(pactl list short sinks | sed -n "$1p" | awk '{print $1}')
-
-    if [ -z "$SINK" ]; then
-      echo "Error: Invalid sink number"
-      exit 1
-    fi
-
-    pactl set-default-sink "$SINK"
-    echo "Switched to: $(pactl get-default-sink)"
+    sink=$(pactl --format=json list sinks \
+      | ${pkgs.jq}/bin/jq -r '.[] | [.name, .description] | @tsv' \
+      | ${pkgs.fzf}/bin/fzf --delimiter '\t' --with-nth 2 --select-1 \
+          --height 40% --prompt "Output > " --query "$*" \
+      | cut -f1)
+    [ -n "$sink" ] || exit 0
+    pactl set-default-sink "$sink"
+    echo "Switched to: $sink"
   '';
 
   # fzf-based app launcher that reads from .desktop files.
@@ -80,7 +70,6 @@ in
   pkg-config
 
   # CLI search tools
-  fzf
   ripgrep
   fd
 
