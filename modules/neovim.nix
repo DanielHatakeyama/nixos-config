@@ -24,7 +24,6 @@ with lib;
   config = mkIf config.djh.neovim.enable {
     # Install required tools and dependencies
     home.packages = with pkgs; [
-      # Language servers
       nodejs
 
       # Tree-sitter CLI for installing parsers
@@ -45,6 +44,34 @@ with lib;
       viAlias = true;
       vimAlias = true;
       vimdiffAlias = true;
+
+      # Every language server, formatter and linter Neovim uses. They come from
+      # Nix because Mason's prebuilt binaries cannot run on NixOS. To add a
+      # language: add its extra to lazy.lua below and its tools here. These sit
+      # at the end of Neovim's PATH, so a project's own dev shell wins.
+      extraPackages = with pkgs; [
+        # Lua
+        lua-language-server
+        stylua
+        # Nix (nixpkgs-fmt is also what this repo's commit check enforces)
+        nixd
+        nixpkgs-fmt
+        statix
+        # Markdown
+        marksman
+        markdownlint-cli2
+        # Shell (bash-language-server reports shellcheck's findings itself)
+        bash-language-server
+        shellcheck
+        shfmt
+        # Python: pyright for types, ruff for linting and formatting
+        pyright
+        ruff
+        # JSON, YAML, TOML
+        vscode-langservers-extracted
+        yaml-language-server
+        taplo
+      ];
     };
 
     # Set neovim as default editor
@@ -98,6 +125,15 @@ with lib;
         spec = {
           -- add LazyVim and import its plugins
           { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+          -- language extras: these must stay between LazyVim and your plugins.
+          -- Importing one from a file in lua/plugins triggers LazyVim's
+          -- "order of your lazy.nvim imports is incorrect" warning.
+          { import = "lazyvim.plugins.extras.lang.json" },
+          { import = "lazyvim.plugins.extras.lang.markdown" },
+          { import = "lazyvim.plugins.extras.lang.nix" },
+          { import = "lazyvim.plugins.extras.lang.python" },
+          { import = "lazyvim.plugins.extras.lang.toml" },
+          { import = "lazyvim.plugins.extras.lang.yaml" },
           -- import your plugins
           { import = "plugins" },
         },
@@ -350,24 +386,28 @@ with lib;
     # Obsidian integration for note-taking
     home.file.".config/nvim/lua/plugins/obsidian.lua".text = ''
       return {
-        "epwalsh/obsidian.nvim",
-        version = "*", -- always latest
-        dependencies = { "nvim-lua/plenary.nvim" },
+        -- Maintained fork; epwalsh/obsidian.nvim stopped in 2024 and supports
+        -- neither blink.cmp nor the snacks picker that LazyVim uses.
+        "obsidian-nvim/obsidian.nvim",
+        version = "*", -- latest release
+        ft = "markdown", -- load with the note, so it attaches to the first one opened
         opts = {
+          legacy_commands = false,
           workspaces = {
             {
               name = "vault",
               path = "~/vault",
             },
           },
-          completion = { nvim_cmp = true },
-          -- Use buffer-local keymaps only when in Obsidian vault
-          use_path_only = true,
+          picker = { name = "snacks.picker" },
+          -- Leave notes as written: no automatic frontmatter on save
+          frontmatter = { enabled = false },
+          -- render-markdown.nvim already draws markdown
+          ui = { enable = false },
         },
         keys = {
-          -- Obsidian-specific keymaps (buffer-local)
-          { "go", "<cmd>ObsidianFollowLink<CR>", desc = "Follow Obsidian link" },
-          { "gb", "<cmd>ObsidianBacklinks<CR>",  desc = "View backlinks" },
+          { "go", "<cmd>Obsidian follow_link<CR>", ft = "markdown", desc = "Follow Obsidian link" },
+          { "gb", "<cmd>Obsidian backlinks<CR>", ft = "markdown", desc = "View backlinks" },
         },
       }
     '';
@@ -434,17 +474,33 @@ with lib;
       }
     '';
 
-    home.file.".config/nvim/lua/plugins/nix.lua".text = ''
+    # Language servers, formatters and linters. The programs themselves are in
+    # programs.neovim.extraPackages above.
+    home.file.".config/nvim/lua/plugins/lsp.lua".text = ''
       return {
-        { import = "lazyvim.plugins.extras.lang.nix" },
+        -- Mason downloads generic Linux binaries, which NixOS cannot run
+        { "mason-org/mason.nvim", enabled = false },
+        { "mason-org/mason-lspconfig.nvim", enabled = false },
 
         {
           "neovim/nvim-lspconfig",
-          opts = function(_, opts)
-            opts.servers = opts.servers or {}
-            opts.servers.nil_ls = nil
-            opts.servers.nixd = {}
-          end,
+          opts = {
+            servers = {
+              bashls = {},
+              -- one Nix server, not two: nixd also knows NixOS options
+              nil_ls = { enabled = false },
+              nixd = {},
+            },
+          },
+        },
+
+        {
+          "stevearc/conform.nvim",
+          opts = {
+            formatters_by_ft = {
+              nix = { "nixpkgs_fmt" },
+            },
+          },
         },
       }
     '';
