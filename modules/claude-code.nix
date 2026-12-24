@@ -40,5 +40,9 @@ in
         - Your shell is attached to the live desktop session. Never run `wtype`, `ydotool` or similar to test things: it types into whatever window the user has focused.
       '';
     };
+
+    # Welcome-screen mascot, a Claude Code mod. Claude Code loads any plugin
+    # folder it finds under ~/.claude/skills in every session.
+    home.file.".claude/skills/purple-alien".source = ../plugins/purple-alien;
   };
 }
