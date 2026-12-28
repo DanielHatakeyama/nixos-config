@@ -18,6 +18,7 @@
     ./modules/gnome.nix
     ./modules/hyprland.nix
     ./modules/kitty.nix
+    ./modules/launcher.nix
     ./modules/lights.nix
     ./modules/neovim.nix
     ./modules/notifications.nix
@@ -45,6 +46,7 @@
   djh.claude-code.enable = true;
   djh.hm-auto-commit.enable = true;
   djh.hms.enable = true;
+  djh.launcher.enable = true;
   djh.lights.enable = true;
   djh.desktop-integration.enable = true;
   djh.fzf.enable = true;

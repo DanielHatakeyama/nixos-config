@@ -617,7 +617,6 @@ in
         windowrule = [
           # Float certain applications
           "float on, match:class ^(pavucontrol)$"
-          "float on, match:class ^(rofi)$"
           "float on, match:class ^(wlogout)$"
 
           # VM configuration - always on workspace 10
@@ -743,7 +742,6 @@ in
           "SUPER, Return, exec, ${config.djh.hyprland.terminal}"
 
           # Application launcher (Spotlight-like)
-          "SUPER, space, exec, rofi -show drun"
 
           # Recent workspace (matching skhd alt+tab)
           "SUPER, Tab, cyclenext,"
@@ -1154,38 +1152,5 @@ in
       lock      = ' '
       quit      = q, KEY_ESC
     '';
-    programs.rofi = {
-      enable = true;
-      package = pkgs.rofi;
-      theme = "Arc-Dark";
-      settings = {
-        modi = "drun,run,window";
-        show-icons = true;
-        drun-display-format = "{name}";
-        disable-history = false;
-        sidebar-mode = false;
-        font = "JetBrains Mono 12";
-        width = 600;
-        height = 400;
-        location = 0;
-        xoffset = 0;
-        yoffset = 0;
-        columns = 1;
-        fixed-num-lines = true;
-        hide-scrollbar = true;
-        terminal = "kitty";
-        ssh-client = "ssh";
-        ssh-command = "{terminal} -e {ssh-client} {host}";
-        run-command = "{cmd}";
-        run-list-command = "";
-        run-shell-command = "{terminal} -e {cmd}";
-        window-command = "xkill -id {window}";
-        drun-match-fields = "name,generic,exec,categories";
-        drun-categories = "";
-        window-match-fields = "all";
-        icon-theme = "Papirus-Dark";
-        application-fallback-icon = "";
-      };
-    };
   };
 }
