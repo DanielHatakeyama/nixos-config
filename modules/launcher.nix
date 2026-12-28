@@ -2,12 +2,21 @@
 
 with lib;
 
-# Launcher (rofi), opened and closed with SUPER+space.
+# Launcher (rofi). Every part has its own hotkey, which opens it, switches to
+# it if another part is open, and closes it if it is already showing:
 #
-# The first tab searches everything at once: apps, open windows, tmux sessions
-# and power actions. Tab and Shift+Tab step through the others, which add a
-# calculator and emoji. Enter copies a sum or an emoji. Ctrl+J and Ctrl+K move
-# through the list.
+#   SUPER+space   everything: apps, windows, tmux sessions and power actions
+#   SUPER+c       ask Claude
+#   SUPER+w       windows
+#   SUPER+s       tmux sessions
+#   SUPER+e       emoji (Enter copies)
+#   SUPER+x       power
+#
+# Text typed into "everything" that matches nothing is a question for Claude,
+# or a web search if it holds a DuckDuckGo bang (`!yt lofi`, `lofi !yt`).
+# Ctrl+Enter sends the text there even when something does match.
+#
+# Inside: Ctrl+J/K move, Ctrl+1 to Ctrl+8 pick a row, Tab changes tab.
 #
 # The colours are those of the notification cards; Hyprland adds the blur
 # through the layer rules below.
@@ -19,11 +28,85 @@ let
   jq = getExe pkgs.jq;
   kitty = getExe config.programs.kitty.package;
   tmux = getExe config.programs.tmux.package;
+  claude = getExe config.programs.claude-code.package;
   wlCopy = "${pkgs.wl-clipboard}/bin/wl-copy";
+  pgrep = "${pkgs.procps}/bin/pgrep";
 
-  toggle = pkgs.writeShellScript "launcher-toggle" ''
+  # Small windows: a labelled prompt instead of the search icon, and no tabs.
+  dialog = "-theme-str 'inputbar { children: [ prompt, entry ]; } mode-switcher { enabled: false; }'";
+
+  # launcher <mode>, or launcher ask
+  launcher = pkgs.writeShellScript "launcher" ''
+    open=$(${pkgs.procps}/bin/ps -o args= -C rofi)
+    if [ -n "$open" ]; then
+      ${pkgs.procps}/bin/pkill -x rofi
+      for _ in $(seq 50); do ${pgrep} -x rofi > /dev/null || break; sleep 0.01; done
+    fi
+    case "$1" in
+      ask)
+        case "$open" in *"-p Claude"*) exit ;; esac
+        exec ${ask}
+        ;;
+      combi) hint="Search, ask Claude, or !yt" ;;
+      *) hint="Search" ;;
+    esac
+    case "$open" in *"-show $1 "*) exit ;; esac
     # The emoji plugin reads its options from the command line only.
-    ${pkgs.procps}/bin/pkill -x rofi || exec ${rofi} -show combi -emoji-mode copy
+    exec ${rofi} -show "$1" -emoji-mode copy -theme-str "entry { placeholder: \"$hint\"; }"
+  '';
+
+  # ask [question]: answers in a small window, where typing asks a follow-up.
+  # Uses the Claude Code sign-in, so it counts towards the subscription.
+  # Claude can search the web here and nothing else: no files, no commands.
+  ask = pkgs.writeShellScript "launcher-ask" ''
+    dialog() { ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -dmenu -i -p Claude ${dialog} "$@"; }
+    escape() { ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+
+    cd "$HOME" || exit
+    id=$(< /proc/sys/kernel/random/uuid)
+    session=(--session-id "$id")
+    tmp=$(mktemp -d) || exit
+    trap 'rm -rf "$tmp"' EXIT
+
+    question="$1"
+    if [ -z "$question" ]; then
+      question=$(dialog -theme-str 'listview { enabled: false; } entry { placeholder: "Ask anything"; }' < /dev/null)
+    fi
+
+    while [ -n "$question" ]; do
+      # Whichever ends first decides: the answer arriving closes the waiting
+      # window, and closing the waiting window cancels the request.
+      timeout 90 ${claude} -p --safe-mode --strict-mcp-config \
+        --model ${cfg.model} --effort low "''${session[@]}" \
+        --tools WebSearch --allowedTools WebSearch \
+        --system-prompt ${escapeShellArg cfg.prompt} \
+        <<< "$question" > "$tmp/answer" 2> "$tmp/error" &
+      request=$!
+      ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -e "Asking Claude…" &
+      waiting=$!
+      wait -n -p ended "$request" "$waiting"
+      status=$?
+      if [ "$ended" = "$waiting" ]; then
+        kill "$request" 2> /dev/null
+        exit
+      fi
+      kill "$waiting" 2> /dev/null
+      wait "$waiting" 2> /dev/null
+
+      if [ "$status" != 0 ]; then
+        ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -e "Claude did not answer. $(tail -n 4 "$tmp/answer" "$tmp/error" -q)"
+        exit
+      fi
+
+      session=(--resume "$id")
+      choice=$(printf 'Copy answer\nOpen in Claude Code\n' | dialog -mesg "$(escape < "$tmp/answer")" \
+        -theme-str 'listview { lines: 2; } entry { placeholder: "Ask a follow-up"; }') || exit
+      case "$choice" in
+        "Copy answer") printf '%s' "$(< "$tmp/answer")" | ${wlCopy}; exit ;;
+        "Open in Claude Code") exec ${kitty} ${claude} --resume "$id" ;;
+        *) question="$choice" ;;
+      esac
+    done
   '';
 
   # Rofi script modes run once to list their rows, then again with the chosen
@@ -34,6 +117,18 @@ let
       printf "%s  <span size='small' alpha='55%%'>%s</span>\0icon\x1f%s\x1finfo\x1f%s\n" "$@"
     }
     detach() { ${pkgs.util-linux}/bin/setsid -f "$@" > /dev/null 2>&1; }
+  '';
+
+  # Lists nothing. It comes first in "everything" because rofi gives the first
+  # mode any text that matched no row.
+  textMode = pkgs.writeShellScript "launcher-text" ''
+    ${row}
+    [ "$ROFI_RETV" = 2 ] && [ -n "$1" ] || exit 0
+    if [[ "$1" =~ ^![a-zA-Z0-9] || "$1" =~ [[:space:]]![a-zA-Z0-9]+[[:space:]]*$ ]]; then
+      detach ${pkgs.xdg-utils}/bin/xdg-open "https://duckduckgo.com/?q=$(${jq} -rn --arg q "$1" '$q | @uri')"
+    else
+      detach ${ask} "$1"
+    fi
   '';
 
   tmuxMode = pkgs.writeShellScript "launcher-tmux" ''
@@ -71,7 +166,7 @@ let
     if [ "$1" != "Sleep" ]; then
       answer=$(printf 'Cancel\n%s\n' "$1" \
         | ${rofi} -dmenu -no-custom -pid "$XDG_RUNTIME_DIR/rofi-confirm.pid" -p "$1?" \
-            -theme-str 'window { width: 340px; } listview { lines: 2; } mode-switcher { enabled: false; } entry { placeholder: ""; }')
+            ${dialog} -theme-str 'window { width: 340px; } listview { lines: 2; } entry { placeholder: ""; }')
       [ "$answer" = "$1" ] || exit 0
     fi
     case "$1" in
@@ -95,14 +190,6 @@ let
     detach ${powerRun} "$ROFI_INFO"
   '';
 
-  # Without a history the plugin still shows its first row, but blank. Label it
-  # with what Enter does. --replace-fail stops the build if an update moves it.
-  calc = pkgs.rofi-calc.overrideAttrs (old: {
-    postPatch = (old.postPatch or "") + ''
-      substituteInPlace src/calc.c \
-        --replace-fail 'return g_strdup("");' 'return g_strdup("Copy answer");'
-    '';
-  });
 
   theme = pkgs.writeText "launcher.rasi" ''
     * {
@@ -131,7 +218,14 @@ let
       spacing: 12px;
       border-radius: 12px;
       background-color: #ffffff14;
-      children: [ prompt, entry, num-filtered-rows ];
+      children: [ textbox-icon, entry, num-filtered-rows ];
+    }
+    textbox-icon {
+      expand: false;
+      str: "󰍉";
+      font: "Symbols Nerd Font 15";
+      text-color: #5df1fc;
+      vertical-align: 0.5;
     }
     prompt {
       expand: false;
@@ -151,13 +245,16 @@ let
     }
     num-filtered-rows { expand: false; text-color: @faint; vertical-align: 0.5; }
 
-    message { padding: 10px 16px; border-radius: 12px; background-color: #ffffff0f; }
-    error-message { padding: 18px; }
+    message { border-radius: 12px; background-color: #ffffff0f; }
+    /* Padding here rather than on the message, or wrapped text loses its last line. */
+    textbox { padding: 10px 16px; }
+    error-message { padding: 8px 2px; }
 
     listview { lines: 8; columns: 1; spacing: 3px; fixed-height: true; scrollbar: false; cycle: true; }
-    element { padding: 8px 12px; spacing: 14px; border-radius: 11px; cursor: pointer; }
+    element { children: [ element-icon, element-text, element-index ]; padding: 8px 12px; spacing: 14px; border-radius: 11px; cursor: pointer; }
     element selected { background-image: linear-gradient(to right, #d3214ccc, #aa1091b3, #1f3baab3, #09b6fea6); }
     element-icon { size: 28px; cursor: inherit; }
+    element-index { width: 1em; text-color: @faint; vertical-align: 0.5; }
     element-text { vertical-align: 0.5; cursor: inherit; highlight: bold #5df1fc; }
     element-text selected { highlight: bold underline #ffffff; }
 
@@ -168,24 +265,46 @@ let
 in
 {
   options.djh.launcher = {
-    enable = mkEnableOption "themed launcher for apps, windows, tmux sessions, sums and emoji";
+    enable = mkEnableOption "themed launcher for apps, windows, tmux sessions, emoji and quick questions to Claude";
+
+    model = mkOption {
+      type = types.str;
+      default = "sonnet";
+      description = "Claude model that answers questions.";
+    };
+
+    prompt = mkOption {
+      type = types.str;
+      default = "You answer questions typed into a desktop launcher on NixOS with Hyprland. Reply with the answer only, in plain text without Markdown or source links, in one to three short sentences. If a command or value is asked for, give just that. Search the web only when the answer depends on recent information.";
+      description = "System prompt for those questions.";
+    };
   };
 
   config = mkIf cfg.enable {
     programs.rofi = {
       enable = true;
-      plugins = [ calc pkgs.rofi-emoji ];
+      # Rofi reads a leading ! as "only this mode", which would swallow bangs.
+      package = pkgs.rofi.override {
+        rofi-unwrapped = pkgs.rofi-unwrapped.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            substituteInPlace source/modes/combi.c \
+              --replace-fail "if (input[0][0] == '!')" "if (FALSE)" \
+              --replace-fail "input[0] == '!'" "FALSE"
+          '';
+        });
+      };
+      plugins = [ pkgs.rofi-emoji ];
       theme = "${theme}";
       settings = {
-        modes = "combi,window,calc,emoji,tmux:${tmuxMode},power:${powerMode}";
-        combi-modes = "drun,window,tmux,power";
+        modes = "combi,window,tmux:${tmuxMode},emoji,power:${powerMode}";
+        combi-modes = "text:${textMode},drun,window,tmux,power";
         combi-hide-mode-prefix = true;
-        display-combi = "All";
-        display-window = "Windows";
-        display-calc = "Calculator";
-        display-emoji = "Emoji";
-        display-tmux = "Sessions";
-        display-power = "Power";
+        # The tabs show these, so they carry the hotkeys.
+        display-combi = "All  ␣";
+        display-window = "Windows  W";
+        display-emoji = "Emoji  E";
+        display-tmux = "Sessions  S";
+        display-power = "Power  X";
 
         show-icons = true;
         icon-theme = "Papirus-Dark";
@@ -201,14 +320,6 @@ in
         sort = true;
         sorting-method = "fzf";
 
-        # Enter copies the answer straight away instead of filing it in a history.
-        calc = {
-          calc-command = "echo -n '{result}' | ${wlCopy}";
-          no-history = true;
-          terse = true;
-          hint-result = "= ";
-          hint-welcome = "Type a sum, or a conversion like 5 miles to km";
-        };
 
         # Tab moves between tabs and Ctrl+J/K between rows, so the keys that
         # rofi gives those by default have to be released first.
@@ -218,8 +329,13 @@ in
         kb-mode-previous = "ISO_Left_Tab,Shift+Left,Control+ISO_Left_Tab";
         kb-remove-to-eol = "";
         kb-accept-entry = "Return,KP_Enter";
+        kb-accept-custom = "Control+Return";
         kb-row-down = "Down,Control+n,Control+j";
         kb-row-up = "Up,Control+p,Control+k";
+      } // listToAttrs (map (n: nameValuePair "kb-select-${n}" "Control+${n}") (map toString (range 1 8))) // {
+        # Released: Hyprland has SUPER+number for workspaces.
+        kb-select-9 = "";
+        kb-select-10 = "";
       };
     };
 
@@ -229,7 +345,14 @@ in
         "ignore_alpha 0.3, match:namespace rofi"
         "animation popin 92%, match:namespace rofi"
       ];
-      bind = [ "SUPER, space, exec, ${toggle}" ];
+      bind = [
+        "SUPER, space, exec, ${launcher} combi"
+        "SUPER, c, exec, ${launcher} ask"
+        "SUPER, w, exec, ${launcher} window"
+        "SUPER, s, exec, ${launcher} tmux"
+        "SUPER, e, exec, ${launcher} emoji"
+        "SUPER, x, exec, ${launcher} power"
+      ];
     };
   };
 }
