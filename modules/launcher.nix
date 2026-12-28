@@ -176,7 +176,7 @@ in
       enable = true;
       plugins = [ calc pkgs.rofi-emoji ];
       theme = "${theme}";
-      extraConfig = {
+      settings = {
         modes = "combi,window,calc,emoji,tmux:${tmuxMode},power:${powerMode}";
         combi-modes = "drun,window,tmux,power";
         combi-hide-mode-prefix = true;
