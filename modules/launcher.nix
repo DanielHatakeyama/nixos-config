@@ -16,7 +16,8 @@ with lib;
 # or a web search if it holds a DuckDuckGo bang (`!yt lofi`, `lofi !yt`).
 # Ctrl+Enter sends the text there even when something does match.
 #
-# Inside: Ctrl+J/K move, Ctrl+1 to Ctrl+8 pick a row, Tab changes tab.
+# Inside: Shift+J/K or Ctrl+J/K move, Ctrl+1 to Ctrl+8 pick a row, Tab changes
+# tab. In the Claude windows Shift+J/K type capitals, since those are for writing.
 #
 # The colours are those of the notification cards; Hyprland adds the blur
 # through the layer rules below.
@@ -59,7 +60,7 @@ let
   # Uses the Claude Code sign-in, so it counts towards the subscription.
   # Claude can search the web here and nothing else: no files, no commands.
   ask = pkgs.writeShellScript "launcher-ask" ''
-    dialog() { ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -dmenu -i -p Claude ${dialog} "$@"; }
+    dialog() { ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -dmenu -i -p Claude -kb-row-down Down,Control+j -kb-row-up Up,Control+k ${dialog} "$@"; }
     escape() { ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
     cd "$HOME" || exit
@@ -285,11 +286,28 @@ in
       enable = true;
       # Rofi reads a leading ! as "only this mode", which would swallow bangs.
       package = pkgs.rofi.override {
+        # Rofi's fuzzy matching accepts letters scattered anywhere, which finds half of
+        # all emoji and turns questions into app launches. Here each letter has to
+        # continue the word or start the next one: ffx is Firefox, vsc is Visual
+        # Studio Code. An exact piece of a word still matches too.
         rofi-unwrapped = pkgs.rofi-unwrapped.overrideAttrs (old: {
           postPatch = (old.postPatch or "") + ''
             substituteInPlace source/modes/combi.c \
               --replace-fail "if (input[0][0] == '!')" "if (FALSE)" \
               --replace-fail "input[0] == '!'" "FALSE"
+            substituteInPlace source/helper.c \
+              --replace-fail 'g_string_append(str, "(");' 'g_string_append(str, "(?<!\\w)(");' \
+              --replace-fail 'g_string_append(str, ".*?(");' 'g_string_append(str, "(?:\\w*?|\\w*\\W+)(");' \
+              --replace-fail 'r = fuzzy_to_regex(input);' '{
+                gchar *exact = g_regex_escape_string(input, -1);
+                gchar *fuzzy = fuzzy_to_regex(input);
+                r = g_strdup_printf("(?|(%s)|%s)", exact, fuzzy);
+                g_free(exact);
+                g_free(fuzzy);
+              }'
+            # Its own test expects the scattered matches.
+            substituteInPlace test/helper-tokenize.c \
+              --replace-fail '"nootap nmiest"), TRUE' '"nootap nmiest"), FALSE'
           '';
         });
       };
@@ -314,11 +332,11 @@ in
         drun-match-fields = "name,generic,keywords";
         window-format = "{t}  <span size='small' alpha='55%'>{c}</span>";
 
-        # Every word typed has to appear somewhere, in any order. Fuzzy matching
-        # finds far too much among 1500 emoji and long window titles.
-        matching = "normal";
+        # Every word typed has to match, in any order. See the patch above for
+        # what counts as a match.
+        matching = "fuzzy";
         sort = true;
-        sorting-method = "fzf";
+        sorting-method = "fzf-v2";
 
 
         # Tab moves between tabs and Ctrl+J/K between rows, so the keys that
@@ -330,8 +348,8 @@ in
         kb-remove-to-eol = "";
         kb-accept-entry = "Return,KP_Enter";
         kb-accept-custom = "Control+Return";
-        kb-row-down = "Down,Control+n,Control+j";
-        kb-row-up = "Up,Control+p,Control+k";
+        kb-row-down = "Down,Control+n,Control+j,J";
+        kb-row-up = "Up,Control+p,Control+k,K";
       } // listToAttrs (map (n: nameValuePair "kb-select-${n}" "Control+${n}") (map toString (range 1 8))) // {
         # Released: Hyprland has SUPER+number for workspaces.
         kb-select-9 = "";

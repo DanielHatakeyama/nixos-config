@@ -14,6 +14,8 @@ with lib;
 #   rgf [query]      search file contents live, open the match in $EDITOR
 #   t [query]        attach to a tmux session, or create one named "query"
 #   prefix f         (tmux) jump to any window in any session
+#
+# Shift+J/K move through every list, except in rgf, where capitals are typed.
 let
   cfg = config.djh.fzf;
 
@@ -38,6 +40,7 @@ let
   rgf = pkgs.writeShellScriptBin "rgf" ''
     search="${rg} --column --line-number --no-heading --color=always --smart-case --"
     ${fzf} --ansi --disabled --query "$*" --delimiter : \
+      --bind J:put,K:put \
       --prompt "rg> " \
       --bind "start:reload:$search {q} || true" \
       --bind "change:reload:sleep 0.1; $search {q} || true" \
@@ -102,6 +105,8 @@ in
         "--layout reverse"
         "--border rounded"
         "--info inline-right"
+        # Lowercase still finds capitals, so these two are free for moving.
+        "--bind J:down,K:up"
       ];
 
       # The desktop palette: crimson and magenta blended with electric blue.
