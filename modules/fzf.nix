@@ -12,6 +12,7 @@ with lib;
 #   Ctrl+T           insert file paths into the command line
 #   <Tab>            every other completion goes through fzf too
 #   rgf [query]      search file contents live, open the match in $EDITOR
+#   t [query]        attach to a tmux session, or create one named "query"
 #   prefix f         (tmux) jump to any window in any session
 let
   cfg = config.djh.fzf;
@@ -45,6 +46,23 @@ let
       --bind 'enter:become(''${EDITOR:-nvim} +{2} -- {1})'
   '';
 
+  # Most recently used session first. A single match attaches straight away;
+  # with no match, Enter creates a session with the typed name.
+  t = pkgs.writeShellScriptBin "t" ''
+    name=$(tmux list-sessions -F '#{session_last_attached} #{session_name}' 2>/dev/null \
+      | sort -rn | cut -d' ' -f2- \
+      | ${fzf} --query "$*" --select-1 --print-query --prompt 'session> ' \
+          --preview 'tmux capture-pane -ept {}:' --preview-window 'down,60%' \
+      | tail -1)
+    [ -n "$name" ] || exit 0
+    tmux has-session -t "=$name" 2>/dev/null || tmux new-session -d -s "$name" || exit
+    if [ -n "$TMUX" ]; then
+      exec tmux switch-client -t "=$name"
+    else
+      exec tmux attach-session -t "=$name"
+    fi
+  '';
+
   tmuxJump = pkgs.writeShellScript "tmux-jump" ''
     target=$(tmux list-windows -a \
         -F '#{session_name}:#{window_index}	#{window_name}	#{pane_current_path}' \
@@ -60,7 +78,7 @@ in
   };
 
   config = mkIf cfg.enable {
-    home.packages = [ rgf ];
+    home.packages = [ rgf t ];
 
     programs.fzf = {
       enable = true;
