@@ -38,6 +38,7 @@ in
         - Keyboard: caps is escape, and Alt and Super are swapped (`altwin:swap_alt_win`), so Hyprland sees the physical Alt key as SUPER and the physical Super key as ALT.
         - Voice dictation is voxtype (`modules/voxtype.nix`). Requests may arrive dictated, so expect small speech-to-text errors.
         - Your shell is attached to the live desktop session. Never run `wtype`, `ydotool` or similar to test things: it types into whatever window the user has focused.
+        - Hosting: to put a site or app on a subdomain of danielhatakeyama.com, run `~/code/danielhatakeyama.com/host NAME FOLDER|PORT|pi:PORT` (see the README there). Subdomains ask for the user's login by default. Make one public only if the user asks for that.
       '';
     };
 
