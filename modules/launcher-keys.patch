@@ -1,11 +1,12 @@
 Keys inside the launcher's tabs, for rofi 2.1.2:
 - Space in an empty entry, then the last letter of a tab's name: go to that tab.
+  The Space itself is not typed.
 - Shift+J/K move, except in the Claude tab.
 - A tab opens at its first row, with its own placeholder.
 
 --- a/source/view.c
 +++ b/source/view.c
-@@ -808,7 +808,26 @@
+@@ -808,6 +808,28 @@
    rofi_view_reload_message_bar(state);
  }
  
@@ -19,38 +20,55 @@ Keys inside the launcher's tabs, for rofi 2.1.2:
 +  return FALSE;
 +}
 +
-+/** A lone space is the leader key, waiting for a tab's letter. */
-+static gboolean rofi_view_leader_pending(const RofiViewState *state) {
-+  return state->text != NULL && strcmp(state->text->text, " ") == 0;
++/** Whether the leader key was pressed and waits for a tab's letter. */
++static gboolean leader_pending = FALSE;
++
++static void rofi_view_set_leader(RofiViewState *state, gboolean pending) {
++  if (leader_pending != pending) {
++    leader_pending = pending;
++    rofi_view_set_overlay(state, pending ? "Go to…" : NULL);
++    widget_queue_redraw(WIDGET(state->main_window));
++    rofi_view_queue_redraw();
++  }
 +}
 +
  static gboolean rofi_view_refilter_real(RofiViewState *state) {
-+  if (rofi_view_is_tab(state)) {
-+    rofi_view_set_overlay(state,
-+                          rofi_view_leader_pending(state) ? "Go to…" : NULL);
-+  }
    CacheState.refilter_timeout = 0;
    CacheState.refilter_timeout_count = 0;
-   if (state->sw == NULL) {
-@@ -1460,10 +1479,50 @@
+@@ -1421,6 +1443,9 @@
+ 
+ void rofi_view_trigger_action(RofiViewState *state, BindingsScope scope,
+                               guint action) {
++  if (scope == SCOPE_GLOBAL) {
++    rofi_view_set_leader(state, FALSE);
++  }
+   rofi_view_set_user_timeout(NULL);
+   switch (scope) {
+   case SCOPE_GLOBAL:
+@@ -1460,10 +1485,55 @@
    }
  }
  
 +/**
-+ * Space in an empty entry is a leader key: the next letter goes to the tab
-+ * whose display name ends in it. Anything else is typed as usual.
++ * Space in an empty entry is a leader key: it types nothing, and the
++ * next letter goes to the tab whose display name ends in it. Any other letter
++ * is typed as usual, and any other key cancels.
 + */
 +static gboolean rofi_view_handle_leader(RofiViewState *state,
 +                                        const char *text) {
-+  if (!rofi_view_leader_pending(state)) {
++  if (!leader_pending) {
++    if (strcmp(text, " ") == 0 && *state->text->text == '\0') {
++      rofi_view_set_leader(state, TRUE);
++      return TRUE;
++    }
 +    return FALSE;
 +  }
++  rofi_view_set_leader(state, FALSE);
 +  const char *key = strcmp(text, " ") == 0 ? "␣" : text;
 +  for (unsigned int i = 0; i < rofi_get_num_enabled_modes(); i++) {
 +    const char *name = mode_get_display_name(rofi_get_mode(i));
 +    const char *last = g_utf8_find_prev_char(name, name + strlen(name));
 +    if (last != NULL && g_ascii_strcasecmp(last, key) == 0) {
-+      rofi_view_clear_input(state);
 +      state->retv = MENU_QUICK_SWITCH | (i & MENU_LOWER_MASK);
 +      state->quit = TRUE;
 +      state->skip_absorb = TRUE;
@@ -83,7 +101,7 @@ Keys inside the launcher's tabs, for rofi 2.1.2:
    if (textbox_append_text(state->text, text, strlen(text))) {
      state->refilter = TRUE;
      rofi_view_input_changed();
-@@ -2146,6 +2205,7 @@
+@@ -2146,6 +2216,7 @@
  }
  
  void rofi_view_switch_mode(RofiViewState *state, Mode *mode) {
@@ -91,7 +109,7 @@ Keys inside the launcher's tabs, for rofi 2.1.2:
    state->sw = mode;
    // Update prompt;
    if (state->prompt) {
-@@ -2170,6 +2230,19 @@
+@@ -2170,6 +2241,19 @@
    state->reload = TRUE;
    state->refilter = TRUE;
    rofi_view_refilter_force(state);
