@@ -17,7 +17,7 @@ with lib;
 # Ctrl+Enter sends the text there even when something does match.
 #
 # Inside: Shift+J/K or Ctrl+J/K move, Ctrl+1 to Ctrl+8 pick a row, Tab changes
-# tab. In the Claude windows Shift+J/K type capitals, since those are for writing.
+# tab. After SUPER+c Shift+J/K type capitals, since that is for writing.
 #
 # The colours are those of the notification cards; Hyprland adds the blur
 # through the layer rules below.
@@ -36,7 +36,7 @@ let
   # Small windows: a labelled prompt instead of the search icon, and no tabs.
   dialog = "-theme-str 'inputbar { children: [ prompt, entry ]; } mode-switcher { enabled: false; }'";
 
-  # launcher <mode>, or launcher ask
+  # launcher <mode>
   launcher = pkgs.writeShellScript "launcher" ''
     open=$(${pkgs.procps}/bin/ps -o args= -C rofi)
     if [ -n "$open" ]; then
@@ -44,19 +44,22 @@ let
       for _ in $(seq 50); do ${pgrep} -x rofi > /dev/null || break; sleep 0.01; done
     fi
     case "$1" in
-      ask)
+      claude)
+        # Also closes an answer that is showing.
         case "$open" in *"-p Claude"*) exit ;; esac
-        exec ${ask}
+        # Questions need their capitals, so Shift+J/K type here.
+        hint="Ask Claude anything"
+        set -- claude -kb-row-down Down,Control+j -kb-row-up Up,Control+k
         ;;
       combi) hint="Search, ask Claude, or !yt" ;;
       *) hint="Search" ;;
     esac
     case "$open" in *"-show $1 "*) exit ;; esac
     # The emoji plugin reads its options from the command line only.
-    exec ${rofi} -show "$1" -emoji-mode copy -theme-str "entry { placeholder: \"$hint\"; }"
+    exec ${rofi} -show "$@" -emoji-mode copy -theme-str "entry { placeholder: \"$hint\"; }"
   '';
 
-  # ask [question]: answers in a small window, where typing asks a follow-up.
+  # ask <question>: answers in a small window, where typing asks a follow-up.
   # Uses the Claude Code sign-in, so it counts towards the subscription.
   # Claude can search the web here and nothing else: no files, no commands.
   ask = pkgs.writeShellScript "launcher-ask" ''
@@ -70,9 +73,6 @@ let
     trap 'rm -rf "$tmp"' EXIT
 
     question="$1"
-    if [ -z "$question" ]; then
-      question=$(dialog -theme-str 'listview { enabled: false; } entry { placeholder: "Ask anything"; }' < /dev/null)
-    fi
 
     while [ -n "$question" ]; do
       # Whichever ends first decides: the answer arriving closes the waiting
@@ -130,6 +130,12 @@ let
     else
       detach ${ask} "$1"
     fi
+  '';
+
+  claudeMode = pkgs.writeShellScript "launcher-claude" ''
+    ${row}
+    [ "$ROFI_RETV" = 2 ] && [ -n "$1" ] && detach ${ask} "$1"
+    exit 0
   '';
 
   tmuxMode = pkgs.writeShellScript "launcher-tmux" ''
@@ -314,11 +320,12 @@ in
       plugins = [ pkgs.rofi-emoji ];
       theme = "${theme}";
       settings = {
-        modes = "combi,window,tmux:${tmuxMode},emoji,power:${powerMode}";
+        modes = "combi,claude:${claudeMode},window,tmux:${tmuxMode},emoji,power:${powerMode}";
         combi-modes = "text:${textMode},drun,window,tmux,power";
         combi-hide-mode-prefix = true;
         # The tabs show these, so they carry the hotkeys.
         display-combi = "All  ␣";
+        display-claude = "Claude  C";
         display-window = "Windows  W";
         display-emoji = "Emoji  E";
         display-tmux = "Sessions  S";
@@ -365,7 +372,7 @@ in
       ];
       bind = [
         "SUPER, space, exec, ${launcher} combi"
-        "SUPER, c, exec, ${launcher} ask"
+        "SUPER, c, exec, ${launcher} claude"
         "SUPER, w, exec, ${launcher} window"
         "SUPER, s, exec, ${launcher} tmux"
         "SUPER, e, exec, ${launcher} emoji"
