@@ -2,15 +2,14 @@
 
 with lib;
 
-# Launcher (rofi). Every part has its own hotkey, which opens it, switches to
-# it if another part is open, and closes it if it is already showing:
+# Launcher (rofi). Two hotkeys open it, switch to their part if another is
+# showing, and close it if theirs already is:
 #
-#   SUPER+space   everything: apps, windows, tmux sessions and power actions
+#   SUPER+space   everything: apps, windows, tmux sessions, power
 #   SUPER+c       ask Claude
-#   SUPER+w       windows
-#   SUPER+s       tmux sessions
-#   SUPER+e       emoji (Enter copies)
-#   SUPER+x       power
+#
+# Windows, sessions, emoji and power have tabs, reached from inside with the
+# leader key below. Power also switches between the laptop's power modes.
 #
 # Text typed into "everything" that matches nothing is a question for Claude,
 # or a web search if it holds a DuckDuckGo bang (`!yt lofi`, `lofi !yt`).
@@ -184,6 +183,20 @@ let
     esac
   '';
 
+  # The laptop's power modes, switched by power-profiles-daemon. That is a system
+  # service, enabled in /etc/nixos; without it these rows do not appear.
+  profile = "net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles ActiveProfile";
+  busctl = "${pkgs.systemd}/bin/busctl --system";
+
+  profileRun = pkgs.writeShellScript "launcher-profile-run" ''
+    if error=$(${busctl} set-property ${profile} s "$1" 2>&1); then
+      message="$2"
+    else
+      message="Could not switch to $2: $error"
+    fi
+    ${pkgs.libnotify}/bin/notify-send -a Power -i "$3" -h string:x-canonical-private-synchronous:power-mode "Power mode" "$message"
+  '';
+
   powerMode = pkgs.writeShellScript "launcher-power" ''
     ${row}
     if [ -z "$ROFI_INFO" ]; then
@@ -192,9 +205,25 @@ let
       row "Log out" "power" system-log-out "Log out"
       row "Restart" "power" system-reboot "Restart"
       row "Shut down" "power" system-shutdown "Shut down"
+
+      if active=$(${busctl} get-property ${profile} 2> /dev/null); then
+        mode() { # name, icon, profile
+          case "$active" in *"\"$3\"") hint="power mode, on now" ;; *) hint="power mode" ;; esac
+          row "$1" "$hint" "$2" "profile|$3|$1|$2"
+        }
+        mode "Battery saver" battery-profile-powersave power-saver
+        mode "Balanced" battery-profile-balanced balanced
+        mode "Performance" battery-profile-performance performance
+      fi
       exit
     fi
-    detach ${powerRun} "$ROFI_INFO"
+    case "$ROFI_INFO" in
+      "profile|"*)
+        IFS="|" read -r _ profile name icon <<< "$ROFI_INFO"
+        detach ${profileRun} "$profile" "$name" "$icon"
+        ;;
+      *) detach ${powerRun} "$ROFI_INFO" ;;
+    esac
   '';
 
 
@@ -376,10 +405,6 @@ in
       bind = [
         "SUPER, space, exec, ${launcher} combi"
         "SUPER, c, exec, ${launcher} claude"
-        "SUPER, w, exec, ${launcher} window"
-        "SUPER, s, exec, ${launcher} tmux"
-        "SUPER, e, exec, ${launcher} emoji"
-        "SUPER, x, exec, ${launcher} power"
       ];
     };
   };
