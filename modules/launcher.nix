@@ -16,8 +16,10 @@ with lib;
 # or a web search if it holds a DuckDuckGo bang (`!yt lofi`, `lofi !yt`).
 # Ctrl+Enter sends the text there even when something does match.
 #
-# Inside: Shift+J/K or Ctrl+J/K move, Ctrl+1 to Ctrl+8 pick a row, Tab changes
-# tab. After SUPER+c Shift+J/K type capitals, since that is for writing.
+# Inside, Space is a leader key while nothing is typed yet: Space then c goes to
+# Claude, w to windows, and so on (the tabs show the letters), Space twice to
+# everything. Shift+J/K or Ctrl+J/K move, Ctrl+1 to Ctrl+8 pick a row, Tab changes
+# tab. In the Claude tab Shift+J/K type capitals, since that is for writing.
 #
 # The colours are those of the notification cards; Hyprland adds the blur
 # through the layer rules below.
@@ -47,23 +49,21 @@ let
       claude)
         # Also closes an answer that is showing.
         case "$open" in *"-p Claude"*) exit ;; esac
-        # Questions need their capitals, so Shift+J/K type here.
         hint="Ask Claude anything"
-        set -- claude -kb-row-down Down,Control+j -kb-row-up Up,Control+k
         ;;
       combi) hint="Search, ask Claude, or !yt" ;;
       *) hint="Search" ;;
     esac
     case "$open" in *"-show $1 "*) exit ;; esac
     # The emoji plugin reads its options from the command line only.
-    exec ${rofi} -show "$@" -emoji-mode copy -theme-str "entry { placeholder: \"$hint\"; }"
+    exec ${rofi} -show "$1" -emoji-mode copy -theme-str "entry { placeholder: \"$hint\"; }"
   '';
 
   # ask <question>: answers in a small window, where typing asks a follow-up.
   # Uses the Claude Code sign-in, so it counts towards the subscription.
   # Claude can search the web here and nothing else: no files, no commands.
   ask = pkgs.writeShellScript "launcher-ask" ''
-    dialog() { ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -dmenu -i -p Claude -kb-row-down Down,Control+j -kb-row-up Up,Control+k ${dialog} "$@"; }
+    dialog() { ${rofi} -pid "$XDG_RUNTIME_DIR/rofi-ask.pid" -dmenu -i -p Claude ${dialog} "$@"; }
     escape() { ${pkgs.gnused}/bin/sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 
     cd "$HOME" || exit
@@ -172,7 +172,7 @@ let
   powerRun = pkgs.writeShellScript "launcher-power-run" ''
     if [ "$1" != "Sleep" ]; then
       answer=$(printf 'Cancel\n%s\n' "$1" \
-        | ${rofi} -dmenu -no-custom -pid "$XDG_RUNTIME_DIR/rofi-confirm.pid" -p "$1?" \
+        | ${rofi} -dmenu -no-custom -kb-row-down Down,Control+j,J -kb-row-up Up,Control+k,K -pid "$XDG_RUNTIME_DIR/rofi-confirm.pid" -p "$1?" \
             ${dialog} -theme-str 'window { width: 340px; } listview { lines: 2; } entry { placeholder: ""; }')
       [ "$answer" = "$1" ] || exit 0
     fi
@@ -225,8 +225,10 @@ let
       spacing: 12px;
       border-radius: 12px;
       background-color: #ffffff14;
-      children: [ textbox-icon, entry, num-filtered-rows ];
+      children: [ textbox-icon, entry, overlay, num-filtered-rows ];
     }
+    /* "Go to…", while the leader key waits for a letter. */
+    overlay { expand: false; padding: 0px 10px; text-color: #5df1fc; vertical-align: 0.5; }
     textbox-icon {
       expand: false;
       str: "󰍉";
@@ -297,6 +299,7 @@ in
         # continue the word or start the next one: ffx is Firefox, vsc is Visual
         # Studio Code. An exact piece of a word still matches too.
         rofi-unwrapped = pkgs.rofi-unwrapped.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ./launcher-keys.patch ];
           postPatch = (old.postPatch or "") + ''
             substituteInPlace source/modes/combi.c \
               --replace-fail "if (input[0][0] == '!')" "if (FALSE)" \
@@ -323,7 +326,7 @@ in
         modes = "combi,claude:${claudeMode},window,tmux:${tmuxMode},emoji,power:${powerMode}";
         combi-modes = "text:${textMode},drun,window,tmux,power";
         combi-hide-mode-prefix = true;
-        # The tabs show these, so they carry the hotkeys.
+        # The tabs show these. The last letter is the key that goes there.
         display-combi = "All  ␣";
         display-claude = "Claude  C";
         display-window = "Windows  W";
@@ -355,8 +358,8 @@ in
         kb-remove-to-eol = "";
         kb-accept-entry = "Return,KP_Enter";
         kb-accept-custom = "Control+Return";
-        kb-row-down = "Down,Control+n,Control+j,J";
-        kb-row-up = "Up,Control+p,Control+k,K";
+        kb-row-down = "Down,Control+n,Control+j";
+        kb-row-up = "Up,Control+p,Control+k";
       } // listToAttrs (map (n: nameValuePair "kb-select-${n}" "Control+${n}") (map toString (range 1 8))) // {
         # Released: Hyprland has SUPER+number for workspaces.
         kb-select-9 = "";

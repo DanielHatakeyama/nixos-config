@@ -1,0 +1,113 @@
+Keys inside the launcher's tabs, for rofi 2.1.2:
+- Space in an empty entry, then the last letter of a tab's name: go to that tab.
+- Shift+J/K move, except in the Claude tab.
+- A tab opens at its first row, with its own placeholder.
+
+--- a/source/view.c
++++ b/source/view.c
+@@ -808,7 +808,26 @@
+   rofi_view_reload_message_bar(state);
+ }
+ 
++/** Whether this view shows one of the tabs, rather than a dialog. */
++static gboolean rofi_view_is_tab(const RofiViewState *state) {
++  for (unsigned int i = 0; i < rofi_get_num_enabled_modes(); i++) {
++    if (rofi_get_mode(i) == state->sw) {
++      return TRUE;
++    }
++  }
++  return FALSE;
++}
++
++/** A lone space is the leader key, waiting for a tab's letter. */
++static gboolean rofi_view_leader_pending(const RofiViewState *state) {
++  return state->text != NULL && strcmp(state->text->text, " ") == 0;
++}
++
+ static gboolean rofi_view_refilter_real(RofiViewState *state) {
++  if (rofi_view_is_tab(state)) {
++    rofi_view_set_overlay(state,
++                          rofi_view_leader_pending(state) ? "Go to…" : NULL);
++  }
+   CacheState.refilter_timeout = 0;
+   CacheState.refilter_timeout_count = 0;
+   if (state->sw == NULL) {
+@@ -1460,10 +1479,50 @@
+   }
+ }
+ 
++/**
++ * Space in an empty entry is a leader key: the next letter goes to the tab
++ * whose display name ends in it. Anything else is typed as usual.
++ */
++static gboolean rofi_view_handle_leader(RofiViewState *state,
++                                        const char *text) {
++  if (!rofi_view_leader_pending(state)) {
++    return FALSE;
++  }
++  const char *key = strcmp(text, " ") == 0 ? "␣" : text;
++  for (unsigned int i = 0; i < rofi_get_num_enabled_modes(); i++) {
++    const char *name = mode_get_display_name(rofi_get_mode(i));
++    const char *last = g_utf8_find_prev_char(name, name + strlen(name));
++    if (last != NULL && g_ascii_strcasecmp(last, key) == 0) {
++      rofi_view_clear_input(state);
++      state->retv = MENU_QUICK_SWITCH | (i & MENU_LOWER_MASK);
++      state->quit = TRUE;
++      state->skip_absorb = TRUE;
++      return TRUE;
++    }
++  }
++  return FALSE;
++}
++
+ void rofi_view_handle_text(RofiViewState *state, const char *text) {
+   if (state == NULL || state->text == NULL) {
+     return;
+   }
++  if (rofi_view_is_tab(state)) {
++    if (rofi_view_handle_leader(state, text)) {
++      return;
++    }
++    // Questions for Claude need their capitals.
++    if (strcmp(mode_get_name(state->sw), "claude") != 0) {
++      if (strcmp(text, "J") == 0) {
++        listview_nav_down(state->list_view);
++        return;
++      }
++      if (strcmp(text, "K") == 0) {
++        listview_nav_up(state->list_view);
++        return;
++      }
++    }
++  }
+   if (textbox_append_text(state->text, text, strlen(text))) {
+     state->refilter = TRUE;
+     rofi_view_input_changed();
+@@ -2146,6 +2205,7 @@
+ }
+ 
+ void rofi_view_switch_mode(RofiViewState *state, Mode *mode) {
++  gboolean changed = state->sw != mode;
+   state->sw = mode;
+   // Update prompt;
+   if (state->prompt) {
+@@ -2170,6 +2230,19 @@
+   state->reload = TRUE;
+   state->refilter = TRUE;
+   rofi_view_refilter_force(state);
++  if (changed) {
++    // Start at the top, not wherever the last tab was.
++    listview_set_selected(state->list_view, 0);
++    if (state->text) {
++      g_free(state->text->placeholder);
++      state->text->placeholder = g_strdup(
++          strcmp(mode_get_name(mode), "claude") == 0 ? "Ask Claude anything"
++                                                     : "Search");
++      if (*state->text->text == '\0') {
++        textbox_text(state->text, "");
++      }
++    }
++  }
+   rofi_view_update(state, TRUE);
+ }
+ 
