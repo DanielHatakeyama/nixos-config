@@ -327,7 +327,18 @@ in
         # all emoji and turns questions into app launches. Here each letter has to
         # continue the word or start the next one: ffx is Firefox, vsc is Visual
         # Studio Code. An exact piece of a word still matches too.
-        rofi-unwrapped = pkgs.rofi-unwrapped.overrideAttrs (old: {
+        #
+        # The version is fixed because hms and /etc/nixos build this with different
+        # nixpkgs, whose rofi differs, and the patches fit one version.
+        rofi-unwrapped = pkgs.rofi-unwrapped.overrideAttrs (old: rec {
+          version = "2.1.2";
+          src = pkgs.fetchFromGitHub {
+            owner = "davatorium";
+            repo = "rofi";
+            tag = version;
+            fetchSubmodules = true;
+            hash = "sha256-8WWJ5nUktpFK6w59WvNGOPOcVci7jhn9iprt3UQI22c=";
+          };
           patches = (old.patches or [ ]) ++ [ ./launcher-keys.patch ];
           postPatch = (old.postPatch or "") + ''
             substituteInPlace source/modes/combi.c \
