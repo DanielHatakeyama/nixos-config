@@ -57,6 +57,22 @@ with lib;
       };
     };
 
+    # Claude Duet as a standalone app. Anthropic's only desktop build is for
+    # macOS, so this is its web app in a Chromium app window, like ChatGPT above.
+    xdg.desktopEntries.claude-duet = {
+      name = "Claude Duet";
+      comment = "Claude Duet web app in its own window";
+      exec = "${pkgs.chromium}/bin/chromium --app=https://claude.ai/duet";
+      icon = "chromium";
+      terminal = false;
+      categories = [ "Network" "Chat" ];
+      settings = {
+        StartupNotify = "true";
+        # The app id Chromium gives an --app window: chrome-<host>__<path>-<profile>
+        StartupWMClass = "chrome-claude.ai__duet-Default";
+      };
+    };
+
     # Zoom with proper audio integration
     xdg.desktopEntries.zoom = {
       name = "Zoom";
